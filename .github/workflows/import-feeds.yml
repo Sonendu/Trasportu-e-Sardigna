@@ -63,10 +63,10 @@ jobs:
         id: import_step
         run: python importer/import_gtfs.py --all
 
-      # Il feed CTM è scaricato ma con skip_import true: qui entrano SOLO le
-      # fermate. Gli orari restano fuori dal database (Edge Function ctm-cache).
-      - name: Importa fermate CTM (solo fermate)
-        run: python importer/import_ctm_stops.py
+      # Nota: il feed CTM è importato per intero dall'import completo, fermate
+      # comprese: nessuno step dedicato alle sole fermate CTM deve girare qui
+      # (cancellerebbe e reinserirebbe le stesse fermate). Lo script resta nel
+      # repo come strumento manuale.
 
       - name: Report
         if: always()

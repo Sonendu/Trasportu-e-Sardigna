@@ -189,8 +189,9 @@ async function fetchLiveUpdates(gtfsTripIds) {
 // ---------------------------------------------------------------------------
 
 function dbStop(row, distanceMeters) {
-  // Fermate CTM nel modello canonico: orari e board restano sull'edge
-  // ctm-cache, quindi restano escluse dal routing (external: true).
+  // Fermate CTM nel modello canonico: la corsa usa l'uuid del DB
+  // (db_stop_id), mentre il tabellone partenze resta sull'edge ctm-cache
+  // (stop_id = gtfs_stop_id).
   if (row.operator_code === 'ctm') {
     const ctmPlace = {
       kind: 'stop',
@@ -199,6 +200,7 @@ function dbStop(row, distanceMeters) {
       subtitle: 'CTM Cagliari · orari in streaming',
       feed_id: 'ctm',
       stop_id: row.gtfs_stop_id,
+      db_stop_id: row.id,
       gtfs_stop_id: row.gtfs_stop_id,
       lat: row.latitude,
       lon: row.longitude,
@@ -256,9 +258,20 @@ async function searchAllStops(term, limit) {
     results[1].status === 'fulfilled' && Array.isArray(results[1].value?.stops)
       ? results[1].value.stops
       : []
-  // le CTM arrivano già dall'edge ctm-cache: escluse dal DB per non duplicarle
-  const dbOnly = dbRows.filter((row) => row.operator_code !== 'ctm')
-  return [...dbOnly.map((row) => dbStop(row)), ...ctmRows.map(ctmStop)]
+  // Le fermate CTM del DB (ora con db_stop_id) primano su quelle dell'edge:
+  // l'edge aggiunge solo le fermate non ancora presenti nel DB (dedup per
+  // gtfs_stop_id), così non si duplicano i risultati.
+  const dbPlaces = dbRows.map((row) => dbStop(row))
+  const edgeOnly = ctmRows.filter(
+    (stop) =>
+      !dbPlaces.some(
+        (place) =>
+          place.feed_id === 'ctm' &&
+          place.gtfs_stop_id != null &&
+          place.gtfs_stop_id === stop?.gtfs_stop_id
+      )
+  )
+  return [...dbPlaces, ...edgeOnly.map(ctmStop)]
 }
 
 // ---------------------------------------------------------------------------
@@ -589,8 +602,13 @@ export async function legShape(feedId, tripId) {
 // dal punto indicato alla fermata risolta (se il punto non è una fermata).
 async function resolvePointForRouting(point, role) {
   if (point?.feed_id === 'ctm' || point?.external) {
+    // Fermata CTM presente nel DB: la corsa usa l'uuid, l'etichetta resta
+    // quella scelta dall'utente.
+    if (point?.db_stop_id) {
+      return { stop: { ...point, stop_id: point.db_stop_id }, walkFrom: null }
+    }
     throw new Error(
-      'Le fermate CTM non sono ancora incluse nel calcolo del percorso. Scegli una fermata di ARST, ATP, ASPO, Trenitalia o delle linee contributate.'
+      `Le fermate CTM non sono al momento raggiungibili dal calcolo del percorso. Prova a scegliere la fermata dall'elenco dei suggerimenti.`
     )
   }
   if (point?.stop_id) return { stop: point, walkFrom: null }
@@ -649,19 +667,29 @@ async function resolvePointForRouting(point, role) {
       places = await geocodePlaces(freeText).catch(() => [])
       if (!Array.isArray(places)) places = []
     }
-    // Le fermate CTM non sono calcolabili: restano fuori dai candidati.
-    const isRoutable = (item) => item?.feed_id !== 'ctm' && !item?.external
+    // Un candidato è instradabile se non è una fermata CTM dell'edge (le
+    // fermate CTM del DB hanno db_stop_id). I luoghi geocodificati non hanno
+    // stop_id: restano candidati e passano dal ramo lat/lon.
+    const isRoutable = (item) => !(item?.feed_id === 'ctm' && !item?.db_stop_id)
     const routable = [...stops, ...places].filter(isRoutable)
-    const ctmOnly = [...stops, ...places].filter((item) => item && !isRoutable(item))
+    const ctmOnly = [...stops, ...places].filter(
+      (item) => item?.feed_id === 'ctm' && !item?.db_stop_id
+    )
     const candidates = routable
     if (!candidates.length && ctmOnly.length) {
       throw new Error(
-        'Le fermate CTM non sono ancora incluse nel calcolo del percorso. Scegli una fermata di ARST, ATP, ASPO, Trenitalia o delle linee contributate.'
+        `Le fermate CTM non sono al momento raggiungibili dal calcolo del percorso. Prova a scegliere la fermata dall'elenco dei suggerimenti.`
       )
     }
     if (candidates.length === 1) {
       const candidate = candidates[0]
-      if (candidate?.stop_id) return { stop: candidate, walkFrom: null }
+      if (candidate?.stop_id) {
+        // per le CTM la corsa usa l'uuid del DB
+        if (candidate?.feed_id === 'ctm') {
+          return { stop: { ...candidate, stop_id: candidate.db_stop_id }, walkFrom: null }
+        }
+        return { stop: candidate, walkFrom: null }
+      }
       if (candidate?.lat != null && candidate?.lon != null) {
         return resolveNearby(candidate.lat, candidate.lon, point.label || candidate.label)
       }

@@ -1,5 +1,5 @@
 {
-  "_nota": "Unica fonte degli URL dei dataset: aggiorna qui, non nel codice. Il feed CTM Cagliari è ora SCARICATO dalla pipeline con skip_import true: NON va MAI importato nel database (niente stop_times/trips), serve solo per le fermate (import_ctm_stops.py) e per l'indice binario dell'Edge Function ctm-cache; il feed completo non entra nel budget di 300 MB. I tracciati (shapes) di ARST e linee contributate sono esclusi con skip_shapes: 1,5M di punti = ~400 MB; per riattivarli usare geometrie LineString semplificate. URL verificati al 15/12/2026 (guida v2 §1.3/§7.2).",
+  "_nota": "Unica fonte degli URL dei dataset: aggiorna qui, non nel codice. Il feed CTM Cagliari è ora importato COMPLETAMENTE nel database (fermate, corse e orari: budget verificato, 283/500 MB), così le fermate CTM sono instradabili; gli orari del tabellone partenze restano sull'Edge Function ctm-cache, alimentata dall'indice binario che resta MANUALE (build_ctm_index.py, fuori pipeline). I tracciati (shapes) di ARST e linee contributate sono esclusi con skip_shapes: 1,5M di punti = ~400 MB; per riattivarli usare geometrie LineString semplificate. URL verificati al 15/12/2026 (guida v2 §1.3/§7.2).",
   "operators": [
     {
       "code": "trenitalia",
@@ -95,7 +95,6 @@
         {
           "id": "ctm_cagliari_gtfs",
           "type": "gtfs_static",
-          "skip_import": true,
           "license_url": "https://www.ctmcagliari.it/opendata/",
           "source_url": "https://www.ctmcagliari.it/open_data/GTFS.zip",
           "source_page": "https://www.ctmcagliari.it/opendata/"

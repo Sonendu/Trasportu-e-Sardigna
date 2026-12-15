@@ -164,7 +164,7 @@ async function fetchLiveUpdates(gtfsTripIds) {
     const since = new Date(Date.now() - LIVE_WINDOW_MS).toISOString()
     const ids = gtfsTripIds.filter(Boolean).slice(0, 40)
     const rows = await restGet(
-      `/trip_updates?select=gtfs_trip_id,delay_seconds,update_timestamp,acquired_at&acquired_at=gte.${since}&gtfs_trip_id=in.(${ids
+      `/trip_updates?select=gtfs_trip_id,delay_seconds,schedule_relationship,update_timestamp,acquired_at&acquired_at=gte.${since}&gtfs_trip_id=in.(${ids
         .map((id) => `"${encodeURIComponent(String(id))}"`)
         .join(',')})&order=acquired_at.desc&limit=100`
     )
@@ -172,6 +172,7 @@ async function fetchLiveUpdates(gtfsTripIds) {
       if (row.gtfs_trip_id && !map.has(row.gtfs_trip_id)) {
         map.set(row.gtfs_trip_id, {
           delay_seconds: Number.isFinite(Number(row.delay_seconds)) ? Number(row.delay_seconds) : 0,
+          schedule_relationship: row.schedule_relationship || null,
           acquired_at: row.update_timestamp || row.acquired_at || null,
           updated_ms: Date.parse(row.update_timestamp || row.acquired_at || '') || 0,
         })
@@ -497,7 +498,7 @@ export async function stopDepartures(stop, at = localDateTimeValue()) {
       realtime: !!fresh,
       stale_realtime: !fresh && !!live,
       realtime_updated_at: live?.acquired_at || null,
-      cancelled: false,
+      cancelled: !!(live && fresh && String(live.schedule_relationship || '').toUpperCase() === 'CANCELED'),
       trip_id: stop.feed_id === 'ctm' ? row.gtfs_trip_id : row.trip_id,
       gtfs_trip_id: row.gtfs_trip_id || null,
       feed_id: stop.feed_id,
@@ -506,7 +507,7 @@ export async function stopDepartures(stop, at = localDateTimeValue()) {
 
   return {
     departures,
-    realtime: { available: departures.some((dep) => dep.realtime) },
+    realtime: { available: departures.some((dep) => dep.realtime && !dep.cancelled) },
   }
 }
 
@@ -882,13 +883,14 @@ export async function searchJourneys({ origin, destination, datetime, modes, max
         const fresh = (Date.now() - (live.updated_ms || 0)) <= LIVE_FRESH_MS
         first.realtime = fresh
         first.stale_realtime = !fresh && !!live
+        first.cancelled = !!(fresh && String(live.schedule_relationship || '').toUpperCase() === 'CANCELED')
         if (fresh) {
           first.expected_departure = live.delay_seconds
             ? shiftIso(first.departure, Math.round(live.delay_seconds / 60))
             : first.departure
           first.expected_at = first.expected_departure
         }
-        it.realtime = { available: !!live && fresh }
+        it.realtime = { available: !!live && fresh && !first.cancelled }
       } else {
         it.realtime = { available: false }
       }

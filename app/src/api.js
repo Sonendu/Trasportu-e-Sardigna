@@ -62,12 +62,16 @@ async function fetchJson(url, options = {}, timeoutMs = 12000) {
   }
 }
 
-async function rpc(name, params) {
-  return fetchJson(`${REST_BASE}/rpc/${name}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  })
+async function rpc(name, params, timeoutMs = 12000) {
+  return fetchJson(
+    `${REST_BASE}/rpc/${name}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    },
+    timeoutMs
+  )
 }
 
 async function restGet(path) {
@@ -811,13 +815,16 @@ export async function searchJourneys({ origin, destination, datetime, modes, max
   const departAfterSeconds =
     (Number.isFinite(hours) ? hours : 0) * 3600 + (Number.isFinite(minutes) ? minutes : 0) * 60
 
+  // La RPC di routing ha statement_timeout 15 s lato DB: il timeout del
+  // client resta sopra (16 s) cosi' se la query sfora arriva l'errore
+  // leggibile del DB invece del generico «servizio non ha risposto».
   const data = await rpc('search_itineraries', {
     p_origin_stop_id: originStop.stop_id,
     p_destination_stop_id: destinationStop.stop_id,
     p_service_date: serviceDate,
     p_depart_after_seconds: departAfterSeconds,
     p_limit: 30,
-  })
+  }, 16000)
 
   const allowed = new Set(Array.isArray(modes) && modes.length ? modes : ['bus', 'train', 'other'])
 

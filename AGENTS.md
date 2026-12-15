@@ -1,0 +1,74 @@
+# AGENTS.md — Trasportu e Sardigna · LEGGERE SEMPRE (risparmio token)
+
+Progetto: pianificatore mobilità Sardegna — trasportuesardigna.it (in produzione).
+Regola d'oro: **questo file + `CONTESTO.md` valgono come memoria del progetto.**
+Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
+(grep per intestazione `## N.`), non tutto.
+
+## Percorsi
+- **Repo codice**: `/Users/alessio/Desktop/RIPREA-REDESIGN/PROGETTO/trasportu-e-sardigna`
+  (git, remote GitHub `Sonendu/Trasportu-e-Sardigna`, PRIVATO, branch main).
+- **Memoria/documenti**: `/Users/alessio/Documents/Sardegna Transit/CONTESTO.md`
+  (storia completa per sezioni numerate: §1 info, §5 regole design, §7-17 aggiornamenti).
+- Guide alla riscrittura: `RIADATTAMENTO/` in Sardegna Transit (v2 è quella attiva).
+
+## Politica di risparmio token (OBBLIGATORIA)
+1. **Tre modelli** (dettagli in `docs/AGENT_POLICY.md` del repo): coordinatore
+   GLM alto = pianifica e verifica; esecutore DeepSeek Flash basso = un solo
+   compito autosufficiente per sessione (prompt con file+righe+criteri);
+   controllore GLM = rivede SOLO il diff (file:riga+gravità, verdetto), max
+   1 giro di fix, poi interviene il coordinatore.
+2. **Non leggere mai i file interi**: `grep -n` per trovare, poi
+   `sed -n 'N,Mp'`/`awk 'NR==N'` con `cut -c1-200` (main.js ha righe
+   lunghissime). Prima di ogni output greppato pensa: mi servono davvero?
+3. **L'esecutore non legge le guide**: il coordinatore estrae solo i requisiti
+   del compito e li incolla nel prompt.
+4. **Verifiche meccaniche via shell** (build, grep, curl) NON col modello.
+5. **Aggiorna `CONTESTO.md` (nuova sezione `## N.`) a fine lavoro**: è la
+   continuità tra sessioni — senza, il lavoro dopo riparte da zero.
+6. Output sintetici; niente recaps non richiesti.
+
+## Fatti del progetto (non riscoprirli)
+- Frontend: Vite + JS vanilla (NO framework), Leaflet, CSS inline in
+  `app/index.html`; `app/src/main.js` (UI, righe lunghe) + `app/src/api.js`
+  (adattatore Supabase/edge/Nominatim).
+- Dati: Supabase Postgres/PostGIS (ref `jayhcjuufgmtxrtpxwop`). 7 feed GTFS
+  importati daily da GitHub Actions `import-feeds` (ore 05:00 CET) con gate
+  scaricamenti + validazione + controllo finestra validità (feed scaduto
+  BLOCCA l'import, override `--allow-expired`).
+- **CTM è completa nel DB e nel routing** (stop_id GTFS vs db_stop_id uuid:
+  in api.js `dbStop`/`resolvePointForRouting`); tabellone partenze CTM resta
+  via Edge `ctm-cache` (test di parità da fare).
+- Realtime: tabelle vuote, NESSUN feed GTFS-RT ufficiale. MAI inventare live
+  (stati: programmato/live/stale/cancellata già cablati; `derived_estimate`
+  solo con fonte autorizzata). BusOne Proxy: NON attivare senza accordo.
+- Nominatim: cache/coda già conformi alla policy (max 1 req/s, viewbox
+  Sardegna): NON aggiungere chiamate fuori da `geocodePlaces`.
+- Orari: Europe/Rome, mai troncare >24h (etichetta «+1»).
+- Preferiti richiedono account (`saveGuard`).
+
+## Comandi rapidi (verifica/deploy)
+- Build: `cd .../trasportu-e-sardigna/app && npm run build`
+- Deploy Cloudflare Pages: `npx wrangler pages deploy dist --project-name
+  trasportu-e-sardigna --branch main --commit-dirty=true` (cache HTML: il
+  dominio può servire il bundle vecchio per ~20 s dopo il deploy).
+- Pipeline feed: tab Actions → import-feeds → Run workflow, oppure
+  `gh workflow run import-feeds --repo Sonendu/Trasportu-e-Sardigna`.
+- Migrazioni: `npx -y supabase db push --remote=jayhcjuufgmtxrtpxwop --yes`.
+- Segreti: MAI in chat/repo. Sono in `.env` (repo, gitignorato) e nei GitHub
+  Secrets (`SUPABASE_DB_URL`; NB `gh secret set` legge TUTTO lo stdin).
+- DOMANDE vere di deploy/push/migrazioni remote: chiedi prima all'utente
+  indicando blast radius in una riga.
+
+## Gotcha noti
+- `main.js`: righe singole lunghissime (grep con `cut -c1-N` per leggerle).
+- Il dominio trasportuesardigna.it era bloccato (503/CNAME): RISOLTO il
+  15/12/2026. Se rifa capolino: pannello DNS Cloudflare.
+- ARST/ATP/ASPO/linee finiscono il 31/12/2026: dal 18/12 la pipeline
+  segnala «in scadenza» (warning). Trenitalia valido fino 12/06/2027,
+  CTM fino 31/01/2027.
+- `import_ctm_stops.py` è uno strumento MANUALE legacy (il feed CTM è
+  importato per intero dalla pipeline).
+- OTP2: RIMANDATO (decisione salvata in `docs/OTP2_FUTURO.md` del repo).
+- Redesign «home Transit» del 15/12: stato REVERTUTO su richiesta dell'utente
+  (codice al commit 8627a0c se si vuole riprendere).

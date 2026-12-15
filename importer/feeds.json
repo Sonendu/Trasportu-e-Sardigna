@@ -1,5 +1,5 @@
 {
-  "_nota": "Unica fonte degli URL dei dataset: aggiorna qui, non nel codice. Il feed CTM Cagliari (3M di orari, oltre 500 MB con indici) non è importabile nel budget di 300 MB del database ed è escluso. I tracciati (shapes) di ARST sono esclusi con skip_shapes: 1,5M di punti = ~400 MB; per riattivarli usare geometrie LineString semplificate.",
+  "_nota": "Unica fonte degli URL dei dataset: aggiorna qui, non nel codice. Il feed CTM Cagliari è ora SCARICATO dalla pipeline con skip_import true: NON va MAI importato nel database (niente stop_times/trips), serve solo per le fermate (import_ctm_stops.py) e per l'indice binario dell'Edge Function ctm-cache; il feed completo non entra nel budget di 300 MB. I tracciati (shapes) di ARST e linee contributate sono esclusi con skip_shapes: 1,5M di punti = ~400 MB; per riattivarli usare geometrie LineString semplificate. URL verificati al 15/12/2026 (guida v2 §1.3/§7.2).",
   "operators": [
     {
       "code": "trenitalia",
@@ -10,7 +10,8 @@
           "id": "trenitalia_gtfs",
           "type": "gtfs_static",
           "source_url": "https://www.sardegnamobilita.it/opendata/R_SARDEGTRASP_00008_1_dati_trenitalia.zip",
-          "source_page": "https://www.sardegnamobilita.it/open-data/trenitalia"
+          "source_page": "https://www.sardegnamobilita.it/open-data/trenitalia",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/deed.it"
         }
       ]
     },
@@ -23,7 +24,8 @@
           "id": "atp_sassari_gtfs",
           "type": "gtfs_static",
           "source_url": "https://atpsassari.it/media/files/atpss-gtfs.zip",
-          "source_page": "https://www.sardegnamobilita.it/open-data"
+          "source_page": "https://www.sardegnamobilita.it/open-data",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/deed.it"
         }
       ]
     },
@@ -37,7 +39,8 @@
           "type": "gtfs_static",
           "skip_shapes": true,
           "source_url": "https://www.sardegnamobilita.it/opendata/R_SARDEGTRASP_00007_1_dati_privati.zip",
-          "source_page": "https://www.sardegnamobilita.it/open-data/linee-contributate"
+          "source_page": "https://www.sardegnamobilita.it/open-data/linee-contributate",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/deed.it"
         }
       ]
     },
@@ -50,7 +53,8 @@
           "id": "aspo_olbia_gtfs",
           "type": "gtfs_static",
           "source_url": "https://www.aspo.it/wp-content/uploads/open_data.zip",
-          "source_page": "https://www.sardegnamobilita.it/open-data"
+          "source_page": "https://www.sardegnamobilita.it/open-data",
+          "license_url": "DA_VERIFICARE_SUL_SITO_ASPO"
         }
       ]
     },
@@ -63,7 +67,8 @@
           "id": "atp_nuoro_gtfs",
           "type": "gtfs_static",
           "source_url": "https://www.atpnuoro.it/media/files/dati_atpnu.zip",
-          "source_page": "https://www.sardegnamobilita.it/open-data"
+          "source_page": "https://www.sardegnamobilita.it/open-data",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/deed.it"
         }
       ]
     },
@@ -77,7 +82,23 @@
           "type": "gtfs_static",
           "skip_shapes": true,
           "source_url": "https://www.arstspa.info/arst-cagliari-it.zip",
-          "source_page": "https://www.sardegnamobilita.it/open-data"
+          "source_page": "https://www.sardegnamobilita.it/open-data",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/deed.it"
+        }
+      ]
+    },
+    {
+      "code": "ctm",
+      "name": "CTM Cagliari",
+      "website": "https://www.ctmcagliari.it",
+      "feeds": [
+        {
+          "id": "ctm_cagliari_gtfs",
+          "type": "gtfs_static",
+          "skip_import": true,
+          "license_url": "https://www.ctmcagliari.it/opendata/",
+          "source_url": "https://www.ctmcagliari.it/open_data/GTFS.zip",
+          "source_page": "https://www.ctmcagliari.it/opendata/"
         }
       ]
     }

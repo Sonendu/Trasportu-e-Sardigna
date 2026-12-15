@@ -334,6 +334,9 @@ def main():
         for operator, feed in iter_feed_entries():
             if args.feed and feed["id"] != args.feed:
                 continue
+            if feed.get("skip_import"):
+                log(f"[{feed['id']}] importazione saltata (skip_import)")
+                continue
             zip_path = DATA_DIR / f"{feed['id']}.zip"
             if not zip_path.exists():
                 log(f"[{feed['id']}] archivio non scaricato, salto (esegui download_feeds.py)")

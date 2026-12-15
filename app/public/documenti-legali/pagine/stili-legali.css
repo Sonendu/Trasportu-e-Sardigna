@@ -1,0 +1,33 @@
+
+:root{color-scheme:light;--green:#153d32;--green2:#215748;--ink:#202521;--muted:#58645d;--paper:#f7f7f2;--line:#dce2dc;--sand:#e9e8df;--amber:#f3e5c7;--white:#fff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:#145640;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #b46b00;outline-offset:3px}
+.skip{position:absolute;left:-9999px;top:auto}.skip:focus{left:1rem;top:1rem;background:#fff;padding:.7rem;z-index:5}
+header{background:var(--green);color:white;padding:2.2rem max(1.2rem,calc((100vw - 900px)/2))}
+header a{color:white}
+header p{max-width:70ch;color:#e3eee8}
+main{max-width:900px;margin:2.4rem auto;padding:0 1.2rem 4rem}
+nav.crumb{font-size:.92rem;margin:0 0 1.6rem;color:var(--muted)}
+nav.crumb a{color:inherit}
+h1{font-size:clamp(2rem,5vw,3rem);line-height:1.12;margin:.3rem 0 1rem;letter-spacing:-.04em}
+h2{font-size:1.45rem;line-height:1.25;margin:2.25rem 0 .6rem;color:var(--green);letter-spacing:-.02em}
+h3{font-size:1.08rem;margin:1.35rem 0 .4rem}
+p,li{max-width:78ch}
+ul,ol{padding-left:1.35rem}
+.lead{font-size:1.12rem;color:#35433b;max-width:75ch}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:1.2rem 1.35rem;margin:1.2rem 0}
+.notice{background:#fff8e9;border:1px solid #e8d5a9;border-left:5px solid #b46b00;padding:1rem 1.2rem;border-radius:8px;margin:1.2rem 0}
+.placeholder{background:#fff0c8;color:#593c00;border:1px dashed #b58b3e;padding:.05rem .25rem;border-radius:3px;font-weight:650}
+.small{font-size:.92rem;color:var(--muted)}
+table{width:100%;border-collapse:collapse;display:block;overflow-x:auto;background:white;border-radius:12px}
+th,td{text-align:left;vertical-align:top;padding:.7rem .8rem;border-bottom:1px solid var(--line)}
+th{background:#eef1eb;color:var(--green)}
+footer{border-top:1px solid var(--line);padding:1.5rem max(1.2rem,calc((100vw - 900px)/2));background:#fff;color:var(--muted)}
+footer a{margin-right:1rem;display:inline-block}
+hr{border:0;border-top:1px solid var(--line);margin:2rem 0}
+@media(max-width:600px){header{padding:1.5rem 1rem}main{margin:1.4rem auto;padding:0 1rem 3rem}.panel{padding:1rem}body{font-size:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}

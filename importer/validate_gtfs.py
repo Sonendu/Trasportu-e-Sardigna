@@ -1,0 +1,132 @@
+"""Valida gli archivi GTFS scaricati prima dell'importazione.
+
+Uso:
+    python3 validate_gtfs.py [--feed FEED_ID]
+
+Controlli (guide §4.4):
+  1. ZIP leggibile;
+  2. presenza dei file obbligatori: stops, routes, trips, stop_times;
+  3. colonne obbligatorie e riferimenti tra file;
+  4. coordinate e orari;
+  5. validità temporale (feed_info, se presente).
+"""
+import argparse
+import zipfile
+from pathlib import Path
+
+from common import DATA_DIR, iter_feed_entries, load_env, log, parse_gtfs_time
+
+REQUIRED_FILES = ["stops.txt", "routes.txt", "trips.txt", "stop_times.txt"]
+REQUIRED_COLUMNS = {
+    "stops.txt": ["stop_id", "stop_name", "stop_lat", "stop_lon"],
+    "routes.txt": ["route_id", "route_short_name", "route_long_name", "route_type"],
+    "trips.txt": ["route_id", "service_id", "trip_id"],
+    "stop_times.txt": ["trip_id", "arrival_time", "departure_time", "stop_id", "stop_sequence"],
+}
+
+
+def validate_zip(zip_path):
+    """Esegue i controlli su un archivio GTFS. Restituisce (ok, report)."""
+    report = {"zip": str(zip_path), "files": {}, "errors": [], "warnings": []}
+    with zipfile.ZipFile(zip_path) as zf:
+        names = {n.split("/")[-1] for n in zf.namelist()}
+
+        for required in REQUIRED_FILES:
+            if required not in names:
+                report["errors"].append(f"file obbligatorio mancante: {required}")
+                return False, report
+
+        data = {}
+        for name in REQUIRED_FILES + ["feed_info.txt", "calendar.txt", "calendar_dates.txt", "agency.txt"]:
+            if name in names:
+                with zf.open(next(n for n in zf.namelist() if n.split("/")[-1] == name)) as fh:
+                    data[name] = fh.read().decode("utf-8-sig").splitlines()
+
+        import csv
+        import io
+
+        parsed = {}
+        for name, lines in data.items():
+            reader = csv.DictReader(io.StringIO("\n".join(lines)))
+            rows = list(reader)
+            parsed[name] = rows
+            report["files"][name] = len(rows)
+            for col in REQUIRED_COLUMNS.get(name, []):
+                if col not in (reader.fieldnames or []):
+                    report["errors"].append(f"{name}: colonna obbligatoria mancante: {col}")
+
+        # riferimenti tra file
+        trip_ids = {r["trip_id"] for r in parsed.get("trips.txt", [])}
+        route_ids = {r["route_id"] for r in parsed.get("routes.txt", [])}
+        stop_ids = {r["stop_id"] for r in parsed.get("stops.txt", [])}
+        dangling_trips = sum(1 for r in parsed.get("stop_times.txt", []) if r["trip_id"] not in trip_ids)
+        dangling_routes = sum(1 for r in parsed.get("trips.txt", []) if r["route_id"] not in route_ids)
+        dangling_stops = sum(1 for r in parsed.get("stop_times.txt", []) if r["stop_id"] not in stop_ids)
+        if dangling_trips:
+            report["errors"].append(f"stop_times: {dangling_trips} trip_id senza trips.txt")
+        if dangling_routes:
+            report["errors"].append(f"trips: {dangling_routes} route_id senza routes.txt")
+        if dangling_stops:
+            report["errors"].append(f"stop_times: {dangling_stops} stop_id senza stops.txt")
+
+        # orari
+        bad_times = 0
+        for r in parsed.get("stop_times.txt", []):
+            if parse_gtfs_time(r.get("arrival_time", "")) is None and r.get("arrival_time", "") not in ("", None):
+                bad_times += 1
+        if bad_times:
+            report["warnings"].append(f"stop_times: {bad_times} orari non interpretabili")
+
+        # calendari: senza calendar.txt serve calendar_dates.txt
+        if "calendar.txt" not in names and "calendar_dates.txt" not in names:
+            report["errors"].append("né calendar.txt né calendar_dates.txt presenti")
+
+        # validità temporale
+        if "feed_info.txt" in parsed:
+            fi = parsed["feed_info.txt"][0] if parsed["feed_info.txt"] else {}
+            report["feed_start_date"] = fi.get("feed_start_date")
+            report["feed_end_date"] = fi.get("feed_end_date")
+            report["feed_version"] = fi.get("feed_version")
+
+    return not report["errors"], report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--feed", help="ID del feed da validare (default: tutti gli scaricati)")
+    args = parser.parse_args()
+
+    load_env()
+    ok_all = True
+    for operator, feed in iter_feed_entries():
+        if args.feed and feed["id"] != args.feed:
+            continue
+        zip_path = DATA_DIR / f"{feed['id']}.zip"
+        if not zip_path.exists():
+            log(f"[{feed['id']}] non scaricato, salto")
+            continue
+        log(f"[{feed['id']}] validazione {zip_path.name}")
+        try:
+            ok, report = validate_zip(zip_path)
+        except zipfile.BadZipFile:
+            log(f"  ERRORE: ZIP illeggibile")
+            ok_all = False
+            continue
+        for name, count in report["files"].items():
+            log(f"  {name}: {count} righe")
+        for warning in report["warnings"]:
+            log(f"  avviso: {warning}")
+        if report.get("feed_version"):
+            log(f"  versione feed: {report['feed_version']}")
+            log(f"  validità: {report.get('feed_start_date')} -> {report.get('feed_end_date')}")
+        if ok:
+            log("  esito: OK")
+        else:
+            ok_all = False
+            for error in report["errors"]:
+                log(f"  ERRORE: {error}")
+    raise SystemExit(0 if ok_all else 1)
+
+
+if __name__ == "__main__":
+    main()

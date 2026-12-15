@@ -1,0 +1,44 @@
+-- Migrazione 01100: PostGIS fuori dallo schema public.
+--
+-- Problema (Security Advisor Supabase, criticità "RLS disabled in public"):
+-- l'estensione PostGIS era installata nello schema public, esposto a PostgREST.
+-- La tabella di servizio spatial_ref_sys era quindi leggibile (e, peggio,
+-- modificabile: i ruoli anon/authenticated avevano grant completi) da chiunque
+-- con la chiave anonima. L'RLS non può essere attivato dal ruolo postgres
+-- perché la tabella è di proprietà di supabase_admin (ruolo di piattaforma),
+-- né è possibile revocare i privilegi: la correzione possibile è la
+-- procedura ufficiale Supabase (KB "Security Advisor flags spatial_ref_sys"):
+-- spostare l'estensione nello schema extensions, non esposto all'API REST.
+--
+-- Procedura applicata il 15/12/2026 (in un'unica transazione, con verifica):
+--   1. drop extension postgis cascade
+--      (il CASCADE rimuove la colonna geography public.stops.location,
+--       l'indice stops_location_gix e le viste metadati; le funzioni RPC
+--       dell'app NON sono membri dell'estensione e restano al loro posto);
+--   2. create extension postgis with schema extensions;
+--   3. ricreazione e ripopolamento della colonna:
+--        alter table public.stops add column location geography(Point,4326);
+--        update public.stops
+--           set location = st_setsrid(st_makepoint(longitude, latitude), 4326)::geography
+--         where latitude is not null and longitude is not null;
+--   4. ricreazione dell'indice stops_location_gix (GiST su location);
+--   5. verifica: nessuna tabella spatial_ref_sys in public, 7335/7335 righe
+--      con location ripristinate, le 8 funzioni RPC dell'app intatte.
+--
+-- Verifiche post-migrazione: GET /rest/v1/spatial_ref_sys → 404 (tabella non
+-- più esposta); RPC nearby_stops e search_itineraries (usano st_distance e
+-- st_dwithin su location) rispondono 200; suite e2e completa 28/28 PASS.
+--
+-- Nota per gli import futuri: le funzioni PostGIS si risolvono tramite
+-- search_path (che su Supabase include extensions), quindi import_gtfs.py
+-- e ogni uso non qualificato di st_* continuano a funzionare.
+
+-- La procedura è irreversibilmente già applicata al database il 15/12/2026
+-- via script amministrativo (transaction singola). Questo file ne conserva
+-- la tracciabilità. Per un ripristino da zero delle migrazioni, l'estensione
+-- va creata direttamente nello schema giusto (invece del create extension
+-- presente in 20261214000000_schema.sql):
+--
+--   -- sostituire «create extension if not exists postgis;» con:
+--   create schema if not exists extensions;
+--   create extension if not exists postgis with schema extensions;

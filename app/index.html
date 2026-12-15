@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <script>
+    // unico indirizzo attivo: https://trasportuesardigna.it
+    (function () {
+      var h = window.location.hostname;
+      if (h === 'trasportu-e-sardigna.pages.dev' || h === 'www.trasportuesardigna.it') {
+        window.location.replace(
+          'https://trasportuesardigna.it' + window.location.pathname +
+          window.location.search + window.location.hash
+        );
+      }
+    })();
+  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173d32">
+  <meta name="description" content="Trasportu e Sardigna: pianifica gli spostamenti, consulta fermate, linee e orari di autobus e treni in Sardegna.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <title>Trasportu e Sardigna — La Sardegna, più vicina</title>
+  <script>document.documentElement.classList.add('js');</script>
+  <link rel="preconnect" href="https://tile.openstreetmap.org">
+  <style>
+    :root{
+      color-scheme:light;
+      --green-950:#102b24;--green-900:#173d32;--green-800:#245446;--green-700:#326b58;
+      --green-100:#e8f0ea;--green-050:#f2f6f2;
+      --sand-100:#f1f0e9;--sand-200:#e8e5d9;--amber-700:#80551c;
+      --ink:#17231e;--muted:#53635c;--muted-2:#616f66;--line:#dce3dd;--line-strong:#b8c6bc;
+      --surface:#ffffff;--surface-soft:#f7f8f5;--page:#f5f6f2;
+      --blue:#1769aa;--blue-soft:#eaf3fb;--red:#a12c2c;--red-soft:#fff0ef;
+      --focus:#a45b00;--success:#206344;
+      --shadow:0 18px 50px rgba(22,52,40,.08);
+      --radius-xl:24px;--radius-lg:18px;--radius-md:13px;
+      --content:1180px;--text-scale:1;
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;scroll-padding-top:100px}
+    body{
+      margin:0;min-width:320px;background:var(--page);color:var(--ink);
+      font-size:calc(16px * var(--text-scale));line-height:1.55;
+      overflow-wrap:break-word;-webkit-font-smoothing:antialiased;
+    }
+    body.large-text{--text-scale:1.14}
+    body.high-contrast{
+      --ink:#000;--muted:#222d26;--muted-2:#2e3a32;--line:#6f7f74;--line-strong:#3d4c42;
+      --surface-soft:#fff;--green-100:#dfece3;--green-050:#eef4ef;--page:#fff;--shadow:none;
+    }
+    body.dark-mode{
+      color-scheme:dark;
+      --ink:#eef4ef;--muted:#c3d0c8;--muted-2:#b6c4bb;--line:#344a40;--line-strong:#4c6155;
+      --surface:#182b23;--surface-soft:#20362c;--green-100:#244337;--green-050:#1d3329;
+      --green-800:#a6c5b1;--red:#ff9d97;--amber-700:#e3bb7d;--focus:#d98e2b;
+      --sand-100:#2a382f;--sand-200:#3a493e;--page:#101f19;
+      --blue-soft:#1d3547;--red-soft:#3d2422;--shadow:0 18px 50px rgba(0,0,0,.35);
+    }
+    body.dark-mode .topbar{background:rgba(16,31,25,.94);border-color:var(--line)}
+    body.dark-mode h1,body.dark-mode h2,body.dark-mode h3{color:#f5f7f4}
+    body.dark-mode .brand-name{color:#f2f5f1}
+    body.dark-mode .brand-sub{color:#9db3a3}
+    body.dark-mode .nav-button{color:#c9d6ce}
+    body.dark-mode .nav-button[aria-current="page"]{color:#fff;background:#254537}
+    body.dark-mode input,body.dark-mode select{color:#f1f5f1;background:#15271f;border-color:#53665b}
+    body.dark-mode .eyebrow,body.dark-mode .section-kicker{color:#b5c8bb}
+    body.dark-mode .map-canvas .leaflet-tile{filter:brightness(.82) saturate(.75)}
+    body.dark-mode .leaflet-popup-content-wrapper,body.dark-mode .leaflet-popup-tip{background:#1d3529;color:#eef4ef}
+    body.dark-mode .leaflet-container a.leaflet-popup-close-button{color:#c9d6ce}
+
+    button,input,select{font:inherit}
+    button{cursor:pointer}
+    a{color:inherit}
+    button:disabled{cursor:not-allowed;opacity:.6}
+    [hidden]{display:none!important}
+    :focus{outline:none}
+    :focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:6px}
+    .skip-link{position:fixed;z-index:1000;left:16px;top:12px;transform:translateY(-160%);background:#fff;color:#102b24;border:2px solid #102b24;border-radius:10px;padding:12px 16px;font-weight:700}
+    .skip-link:focus{transform:translateY(0)}
+    .sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+    .wrap{width:min(var(--content),calc(100% - 48px));margin-inline:auto}
+
+    /* ---------- Barra superiore ---------- */
+    .topbar{position:sticky;top:0;z-index:200;background:rgba(255,255,255,.92);backdrop-filter:blur(16px);border-bottom:1px solid rgba(220,227,221,.85)}
+    .topbar-inner{height:78px;display:flex;align-items:center;gap:22px;padding:0 max(0px,env(safe-area-inset-left))}
+    .brand{display:inline-flex;align-items:center;gap:11px;text-decoration:none;flex:0 0 auto;min-width:0}
+    .brand-mark{width:42px;height:42px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--green-900);box-shadow:0 5px 16px rgba(23,61,50,.18);flex:0 0 auto}
+    .brand-mark img{width:100%;height:100%;display:block}
+    .brand-name{color:var(--green-950);font-size:15px;line-height:1.15;font-weight:780;letter-spacing:-.035em;white-space:nowrap}
+    .brand-sub{display:block;color:var(--muted-2);font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;margin-top:4px}
+    .desktop-nav{display:flex;align-items:center;justify-content:center;gap:4px;flex:1}
+    .nav-button{border:0;background:transparent;color:#43544b;min-height:44px;display:inline-flex;align-items:center;padding:10px 12px;border-radius:999px;font-size:13px;font-weight:650;white-space:nowrap;transition:background .18s,color .18s}
+    .nav-button:hover{background:var(--green-050);color:var(--green-900)}
+    .nav-button[aria-current="page"]{color:var(--green-900);background:var(--green-100)}
+    .header-actions{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+    .btn{border:1px solid transparent;border-radius:999px;min-height:44px;padding:10px 17px;display:inline-flex;align-items:center;justify-content:center;gap:9px;font-weight:700;font-size:13px;text-decoration:none;transition:transform .16s,background .16s,border-color .16s}
+    .btn:hover{transform:translateY(-1px)}
+    .btn svg{width:17px;height:17px;flex:0 0 auto}
+    .btn-primary{background:var(--green-900);color:#fff;border-color:var(--green-900);box-shadow:0 7px 16px rgba(23,61,50,.12)}
+    .btn-primary:hover{background:#0e3026;border-color:#0e3026}
+    .btn-primary:disabled{opacity:.6;cursor:wait}
+    .btn-secondary{background:var(--surface);color:var(--green-900);border-color:#cbd7ce}
+    .btn-secondary:hover{background:var(--green-050);border-color:#9fb5a6}
+    .btn-quiet{background:transparent;color:var(--muted);border-color:transparent}
+    .btn-quiet:hover{background:var(--surface-soft)}
+    .icon-button{width:44px;height:44px;border-radius:50%;display:inline-grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--green-900);flex:0 0 auto}
+    .icon-button:hover{background:var(--green-050)}
+    .icon-button svg{width:19px;height:19px}
+    .text-button{min-height:44px;padding:4px 0;background:none;border:0;color:var(--green-800);font-size:12px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
+    body.dark-mode .btn-secondary{background:#20362c;border-color:#4c6155;color:#e8f2eb}
+
+    /* ---------- Tipografia e impaginazione ---------- */
+    main{min-height:calc(100vh - 150px)}
+    h1,h2,h3,p{margin-top:0}
+    h1{font-size:clamp(34px,4.6vw,52px);line-height:1.02;letter-spacing:-.065em;margin:0;color:var(--green-950);font-weight:760}
+    .eyebrow,.section-kicker{color:var(--green-700);font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;margin:0 0 9px}
+    .hero{padding:42px 0 26px}
+    .hero-top{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;margin-bottom:24px}
+    .hero-copy{color:var(--muted);font-size:16px;max-width:580px;margin:14px 0 0}
+    .hero-aside{text-align:right;color:var(--muted-2);font-size:12px;max-width:225px;padding-bottom:4px}
+    .hero-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.8fr);gap:18px;align-items:stretch}
+    .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-xl);box-shadow:var(--shadow)}
+    .planner{padding:clamp(20px,3vw,30px)}
+    .panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}
+    .panel-heading h2{font-size:19px;line-height:1.2;letter-spacing:-.035em;margin:0}
+    .panel-heading p{color:var(--muted);font-size:13px;margin:6px 0 0}
+    .status-pill{display:inline-flex;align-items:center;gap:7px;color:var(--green-800);background:var(--green-050);border:1px solid #dce9df;padding:6px 10px;border-radius:999px;white-space:nowrap;font-size:11px;font-weight:750}
+    body.dark-mode .status-pill{border-color:#3c5a4a}
+    .status-dot{width:7px;height:7px;background:#4f8966;border-radius:50%}
+    .page-view{padding:40px 0 90px}
+    .page-title{margin-bottom:22px}
+    .page-title h1{font-size:clamp(32px,4vw,46px)}
+    .page-title p{color:var(--muted);max-width:650px;margin:12px 0 0}
+    .page-card{padding:26px}
+    .page-card h2{font-size:20px;margin:0 0 7px;letter-spacing:-.035em}
+    .page-card>p{color:var(--muted);font-size:13px}
+    .search-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;margin:18px 0 4px;align-items:end}
+    .field{min-width:0}
+    .field label,.field-label{display:block;color:#44554b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;margin:0 0 8px}
+    body.dark-mode .field label,body.dark-mode .field-label{color:#b5c8bb}
+    input,select{display:block;width:100%;min-height:49px;border:1px solid #cbd6ce;border-radius:12px;padding:12px 13px;background:var(--surface);color:var(--ink);font-size:14px;transition:border-color .15s,box-shadow .15s}
+    body.dark-mode input,body.dark-mode select{border-color:#53665b}
+    input::placeholder{color:#79867f;opacity:1}
+    body.dark-mode input::placeholder{color:#93a59a}
+    input:focus,select:focus{border-color:var(--green-700);box-shadow:0 0 0 3px rgba(50,107,88,.13)}
+    .check-label{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;min-height:44px}
+    .check-label input{width:17px;height:17px;min-height:auto;accent-color:var(--green-800)}
+    .form-feedback,.form-error,.field-error{min-height:22px;margin:9px 0 0;font-size:12px;color:var(--muted)}
+    .form-error,.field-error{color:var(--red);font-size:.8rem}
+    .helper,.field-hint,.form-note{color:var(--muted-2);font-size:11px;margin:12px 0 0}
+    body.dark-mode .form-note,body.dark-mode .helper,body.dark-mode .field-hint{color:#b6c5bb}
+
+    /* ---------- Pianificatore ---------- */
+    .place-fields{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:10px;align-items:center}
+    .place-stack{display:grid;position:relative}
+    .place-field{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:9px;padding:7px 0}
+    .place-field+.place-field:before{content:"";position:absolute;left:14px;top:-6px;bottom:10px;width:2px;background:var(--line);border-radius:2px}
+    .place-symbol{width:28px;height:28px;display:grid;place-items:center}
+    .place-symbol.start{color:var(--green-800)}
+    .place-symbol.end{color:#bd4d3e}
+    .place-field label{position:absolute;left:39px;top:4px;font-size:.65rem;color:var(--muted);font-weight:750;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
+    .place-field input{width:100%;min-height:55px;height:55px;padding:20px 8px 4px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font-size:1rem;font-weight:700}
+    body.dark-mode .place-field input{background:transparent}
+    .place-field input::placeholder{color:#65736a;opacity:1;font-weight:550}
+    .place-field input:focus{border-bottom:2px solid var(--green-800);box-shadow:none}
+    .swap-button{width:46px;height:46px;border:1px solid var(--line);color:var(--green-900);border-radius:50%;background:var(--surface-soft);display:grid;place-items:center}
+    .swap-button:hover{background:var(--green-100)}
+    .swap-button svg{width:18px;height:18px}
+    .search-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 4px}
+    .option-field label{display:block;font-size:.72rem;color:var(--muted);font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin:0 0 7px}
+    .option-field input,.option-field select{height:49px;padding:11px 12px}
+    .filters{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+    .filter-toggle summary{list-style:none;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;font-size:12px;font-weight:800;color:var(--green-800)}
+    .filter-toggle summary::-webkit-details-marker{display:none}
+    .filter-toggle summary:after{content:"▾";font-size:11px}
+    .filter-box{display:grid;gap:12px;padding:14px;background:var(--surface-soft);border:1px solid var(--line);border-radius:var(--radius-md);margin:10px 0 0}
+    .mode-options{display:flex;flex-wrap:wrap;gap:8px 16px}
+    .filter-row{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:end}
+    .filter-row select{min-height:46px}
+    .planner-actions{display:flex;align-items:center;gap:11px;margin-top:18px;flex-wrap:wrap}
+    .planner-actions .btn-primary{min-width:210px;min-height:48px}
+    .suggestions{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:500;background:var(--surface);border:1px solid var(--line-strong);border-radius:13px;overflow:auto;max-height:290px;box-shadow:var(--shadow)}
+    .suggestion{width:100%;min-height:58px;padding:9px 13px;background:var(--surface);border:0;border-bottom:1px solid var(--line);text-align:left;color:var(--ink);display:block}
+    .suggestion-header{padding:10px 13px 4px;font-size:10px;font-weight:850;letter-spacing:.12em;text-transform:uppercase;color:var(--muted-2);border-bottom:1px solid var(--line);background:var(--surface)}
+    .suggestion-pending{padding:10px 13px;font-size:12px;color:var(--muted-2);background:var(--surface);border-bottom:1px solid var(--line)}
+    .suggestion:last-child{border-bottom:0}
+    .suggestion:hover,.suggestion[aria-selected="true"]{background:var(--green-100)}
+    .suggestion strong{display:block;font-size:.9rem}
+    .suggestion span{display:block;color:var(--muted);font-size:.75rem;margin-top:2px}
+
+    /* ---------- Pannello laterale ed esplorazione ---------- */
+    .side-stack{display:grid;gap:18px;grid-template-rows:auto auto;align-content:start}
+    .side-feature{padding:24px;background:var(--green-900);color:#fff;border-radius:var(--radius-xl);position:relative;overflow:hidden;box-shadow:var(--shadow)}
+    .side-feature:before,.side-feature:after{content:"";position:absolute;border:1px solid rgba(255,255,255,.13);border-radius:50%;pointer-events:none}
+    .side-feature:before{width:290px;height:290px;right:-120px;top:-135px}
+    .side-feature:after{width:210px;height:210px;right:-80px;top:-96px}
+    .side-feature .section-kicker{color:#bfd2c4;position:relative;z-index:1}
+    .side-feature h2{color:#fff;font-size:25px;line-height:1.12;letter-spacing:-.045em;margin:0 0 11px;max-width:250px;position:relative;z-index:1}
+    .side-feature p{color:#d3e2d7;font-size:13px;max-width:245px;margin:0 0 20px;position:relative;z-index:1}
+    .side-feature .btn{background:#fff;color:var(--green-950);border-color:#fff;position:relative;z-index:1}
+    .feature-art{position:absolute;width:160px;height:160px;right:6px;bottom:0;opacity:.95;border-radius:50%}
+    .feature-tiles{display:grid;gap:10px}
+    .feature-tile{display:flex;align-items:center;gap:14px;padding:15px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);text-align:left;color:var(--ink);min-height:70px}
+    .feature-tile:hover{border-color:#aabeb0}
+    .tile-icon{width:42px;height:42px;flex:0 0 auto;display:grid;place-items:center;border-radius:13px;background:var(--green-100);color:var(--green-900)}
+    .tile-icon svg{width:20px;height:20px}
+    .feature-tile strong{display:block;font-size:13px;letter-spacing:-.01em}
+    .feature-tile span{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+    .section{padding:34px 0}
+    .section-head{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-bottom:17px}
+    .section-head h2{margin:0;font-size:24px;letter-spacing:-.045em;line-height:1.15;color:var(--green-950)}
+    .section-head p{margin:7px 0 0;color:var(--muted);font-size:13px}
+    .service-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+    .service-card{padding:19px;min-height:160px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);text-decoration:none;display:block;transition:transform .18s,box-shadow .18s,border-color .18s}
+    .service-card:hover{transform:translateY(-3px);border-color:#aabeb0;box-shadow:0 12px 28px rgba(22,52,40,.07)}
+    .service-card .tile-icon{margin-bottom:17px}
+    .service-card h3{font-size:14px;letter-spacing:-.02em;margin:0 0 6px}
+    .service-card p{color:var(--muted);font-size:12px;margin:0}
+    .lower-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:14px;margin-top:14px}
+    .empty-state{border:1px dashed var(--line-strong);border-radius:var(--radius-lg);padding:22px;background:var(--surface-soft);display:flex;align-items:center;gap:15px;min-height:96px;text-align:left}
+    .empty-state .tile-icon{background:var(--sand-100);color:var(--amber-700);flex:0 0 auto}
+    .empty-state strong{display:block;font-size:13px}
+    .empty-state p{margin:4px 0 0;color:var(--muted);font-size:12px}
+    .account-teaser{padding:20px;background:var(--sand-100);border:1px solid var(--sand-200);border-radius:var(--radius-lg)}
+    .account-teaser h3{font-size:14px;margin:0 0 6px}
+    .account-teaser p{color:#4b5a50;font-size:12px;margin:0 0 14px}
+    body.dark-mode .account-teaser p{color:#c6d2ca}
+    .account-teaser .btn{min-height:40px}
+    .notice{padding:14px 16px;border-radius:12px;background:var(--green-050);border:1px solid #dae5dc;color:#405349;font-size:12px;margin-top:16px}
+    body.dark-mode .notice{background:#2b3d31;border-color:#506a58;color:#e2eee5}
+
+    /* ---------- Mappe ---------- */
+    .map-card{overflow:hidden;position:relative}
+    .map-head{min-height:60px;padding:13px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+    .map-head h2,.map-head h3{font-size:15px;margin:0;letter-spacing:-.03em}
+    .map-meta{color:var(--muted);font-size:12px;margin-top:2px}
+    .map-quick-actions{display:flex;gap:7px}
+    .map-quick-actions button,.refresh-button{border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);display:grid;place-items:center;padding:0 10px;width:auto;font-size:12px;font-weight:750;min-height:44px}
+    .map-quick-actions button{width:44px;padding:0}
+    .refresh-button:disabled{opacity:.5}
+    .map-canvas{height:440px;background:#e8eee8}
+    .map-fallback{height:260px;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted)}
+    .map-alt{border-top:1px solid var(--line);padding:10px 14px;font-size:12px;color:var(--muted)}
+    .map-alt summary{cursor:pointer;font-weight:750;color:var(--ink);min-height:34px;display:flex;align-items:center}
+    .map-alt ol{padding-left:22px}
+    .pin-label{display:grid;place-items:center;width:34px;height:34px;background:var(--green-900);border:3px solid #fff;color:#fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);font-size:.69rem;font-weight:900;box-shadow:0 2px 6px #0004}
+    .pin-label span{transform:rotate(45deg)}
+    .pin-end .pin-label{background:#ae4039}
+    .pin-live .pin-label{background:#1769aa}
+    .leaflet-popup-content{font-family:inherit;font-size:14px}
+    .leaflet-control-attribution{font-size:10px}
+    .leaflet-popup-content button{margin-top:8px;min-height:36px;border:0;border-radius:9px;background:var(--green-900);color:#fff;font-weight:800;font-size:12px;padding:7px 11px}
+
+    /* ---------- Risultati del pianificatore ---------- */
+    .results-section{margin-top:26px}
+    .results-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+    .results-top h2{font-size:19px;letter-spacing:-.04em;margin:0}
+    .results-caption{font-size:12px;color:var(--muted);margin-top:3px}
+    .sort-select{min-height:44px;max-width:220px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);padding:9px 11px;color:var(--ink);font-size:12px;font-weight:750}
+    .results-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:13px}
+    .journey-card{border:1px solid var(--line);border-radius:17px;background:var(--surface);padding:15px;min-width:0;transition:border-color .15s,box-shadow .15s}
+    .journey-card[aria-current="true"]{border:2px solid var(--green-800);padding:14px;box-shadow:0 0 0 3px rgba(50,107,88,.1)}
+    .journey-card button.card-main{width:100%;border:0;background:transparent;text-align:left;padding:0;color:inherit;border-radius:9px}
+    .recommended{display:inline-flex;align-items:center;gap:5px;color:var(--green-900);background:var(--green-100);padding:5px 8px;border-radius:8px;font-size:.68rem;font-weight:850;margin-bottom:10px}
+    .journey-times{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+    .journey-times strong{font-size:1.5rem;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+    .journey-times span{color:var(--muted);font-weight:750}
+    .journey-duration{font-size:.85rem;font-weight:850;margin-left:auto;white-space:nowrap}
+    .journey-summary{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:11px 0 8px}
+    .mode-badge{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:8px;background:var(--green-050);color:var(--green-800);font-size:.75rem;font-weight:850}
+    .mode-badge.train{background:var(--blue-soft);color:var(--blue)}
+    body.dark-mode .mode-badge{background:#24382e;color:#cfe6d8}
+    body.dark-mode .mode-badge.train{background:#1d3547;color:#bcd8ef}
+    .route-facts{display:flex;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:.75rem}
+    .route-facts span{display:inline-flex;align-items:center;gap:4px}
+    .route-state{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:13px;padding-top:11px;border-top:1px solid var(--line)}
+    .live-label,.scheduled-label,.notice-label{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 8px;font-size:.69rem;font-weight:850}
+    .live-label{background:#e0f4e8;color:#135b31}
+    .scheduled-label{background:#fff3dd;color:#70490d}
+    .notice-label{background:var(--red-soft);color:var(--red)}
+    body.dark-mode .live-label{background:#1d3f2c;color:#a5e3c0}
+    body.dark-mode .scheduled-label{background:#3a3218;color:#eddaa8}
+    .live-dot{height:7px;width:7px;border-radius:50%;background:#16833c;box-shadow:0 0 0 3px #d6efdf}
+    .card-details{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+    .card-details button{min-height:40px;padding:7px 9px;border:0;border-radius:10px;background:transparent;color:var(--green-800);font-weight:800;font-size:.8rem}
+    .card-details button:hover{background:var(--green-100)}
+    .journey-detail{margin-top:16px;padding:20px}
+    .detail-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .detail-header h3{font-size:1.05rem;margin:0}
+    .detail-header p{margin:4px 0 0;color:var(--muted);font-size:.8rem}
+    .timeline{margin:15px 0 0;padding:0;list-style:none}
+    .timeline-item{position:relative;display:grid;grid-template-columns:58px 25px minmax(0,1fr);gap:9px;min-height:72px}
+    .timeline-time{font-size:.78rem;font-weight:850;font-variant-numeric:tabular-nums;padding-top:2px}
+    .timeline-track{position:relative;display:flex;justify-content:center}
+    .timeline-track:before{content:"";position:absolute;top:9px;bottom:-6px;width:2px;background:var(--line-strong)}
+    .timeline-item:last-child .timeline-track:before{display:none}
+    .timeline-dot{position:relative;z-index:1;width:13px;height:13px;margin-top:4px;border:3px solid var(--green-800);border-radius:50%;background:var(--surface)}
+    .timeline-item.walk .timeline-dot{border-color:#9aa69e}
+    .timeline-item.transfer .timeline-dot{border-color:#2777b4}
+    .timeline-content{padding-bottom:18px}
+    .timeline-content strong{display:block;font-size:.87rem}
+    .timeline-content p{margin:3px 0 0;color:var(--muted);font-size:.78rem}
+    .timeline-content .timeline-note{font-size:.72rem;margin-top:5px}
+    .trip-stops-button{min-height:40px;margin-top:7px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:7px 10px;color:var(--green-800);font-size:.78rem;font-weight:800}
+    .stop-sequence{padding:8px 0 5px 12px;margin:4px 0 0;border-left:2px solid var(--line);list-style:none}
+    .stop-sequence li{font-size:.76rem;color:var(--muted);padding:4px 0}
+    .detail-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}
+    .detail-actions .btn-primary{min-height:46px}
+    .guidance-panel{margin-top:14px;padding:13px 15px;border-radius:12px;background:var(--green-050);border:1px solid #d7e5da;font-size:.85rem}
+    .guidance-panel strong{display:block;margin-bottom:3px;color:var(--green-900)}
+    body.dark-mode .guidance-panel{background:#24382e;border-color:#3c5a4a;color:#dfeee4}
+    .loading{padding:20px;color:var(--muted);text-align:center}
+    .error-box{padding:13px;border-radius:12px;background:var(--red-soft);color:#7d201d;font-size:.82rem}
+    .status-note{font-size:.76rem;color:var(--muted);margin:10px 0 0}
+
+    /* ---------- Fermate ---------- */
+    .nearby-layout{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(0,1.2fr);gap:16px;margin-top:16px;align-items:start}
+    .nearby-list{display:grid;gap:9px}
+    .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+    .section-title h2,.section-title h3{margin:0;font-size:15px;letter-spacing:-.03em}
+    .stop-result{padding:13px;border:1px solid var(--line);border-radius:15px;background:var(--surface);display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;align-items:center}
+    .stop-symbol{height:40px;width:40px;display:grid;place-items:center;border-radius:12px;background:var(--green-100);color:var(--green-900);font-weight:850}
+    .stop-result h3{margin:0;font-size:.87rem}
+    .stop-result p{margin:3px 0 0;font-size:.75rem;color:var(--muted)}
+    .stop-result button{min-height:40px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--green-800);font-weight:800;font-size:.76rem}
+    .stop-board{padding:16px}
+    .board-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+    .board-heading h2{font-size:1.05rem;margin:0}
+    .board-heading p{font-size:.78rem;color:var(--muted);margin:4px 0}
+    .board-actions{display:flex;gap:6px;align-items:center}
+    .departure-list{display:grid;gap:9px;margin-top:13px}
+    .departure-card{border:1px solid var(--line);border-radius:13px;padding:12px;background:var(--surface)}
+    .departure-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .departure-route{display:flex;align-items:center;gap:8px;min-width:0}
+    .line-number{min-width:41px;height:35px;padding:0 6px;background:var(--green-900);color:#fff;border-radius:10px;display:grid;place-items:center;font-size:.85rem;font-weight:900}
+    .line-number.train{background:#185a8b}
+    .departure-route strong{display:block;font-size:.88rem}
+    .departure-route span{display:block;font-size:.75rem;color:var(--muted);margin-top:2px}
+    .departure-eta{text-align:right;white-space:nowrap}
+    .departure-eta strong{display:block;font-size:1.18rem;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+    .departure-eta small{display:block;font-size:.65rem;color:var(--muted);font-weight:800}
+    .departure-meta{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:9px}
+    .departure-meta span{font-size:.7rem;color:var(--muted)}
+    .board-note{font-size:.75rem;color:var(--muted);margin:12px 0 0}
+
+    /* ---------- Linee ---------- */
+    .line-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+    .line-card{display:flex;align-items:center;gap:11px;padding:13px;border:1px solid var(--line);border-radius:15px;background:var(--surface);text-align:left;color:var(--ink);min-height:77px}
+    .line-card:hover{border-color:var(--green-800)}
+    .line-card .line-number{width:45px;height:42px;flex-shrink:0}
+    .line-card strong{display:block;font-size:.9rem}
+    .line-card small{display:block;color:var(--muted);font-size:.74rem;margin-top:3px}
+    .line-detail{margin-top:16px;padding:17px}
+    .direction-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:13px 0}
+    .direction-tabs button{min-height:42px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);padding:7px 11px;font-size:.8rem;font-weight:800}
+    .direction-tabs button[aria-pressed="true"]{background:var(--green-100);border-color:#a6c5b1;color:var(--green-900)}
+    .line-stops{display:grid;gap:0;max-height:520px;overflow:auto}
+    .line-stop{display:grid;grid-template-columns:25px minmax(0,1fr) auto;gap:9px;align-items:center;min-height:50px;border-bottom:1px solid var(--line);font-size:.82rem}
+    .line-stop:last-child{border-bottom:0}
+    .line-stop-index{width:24px;height:24px;border-radius:50%;background:var(--green-100);color:var(--green-900);display:grid;place-items:center;font-size:.68rem;font-weight:850}
+    .line-stop time{font-size:.74rem;color:var(--muted);font-variant-numeric:tabular-nums}
+
+    /* ---------- Salvati ---------- */
+    .saved-cta{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:26px;background:var(--green-900);color:#fff;border-radius:var(--radius-xl);margin-bottom:16px}
+    .saved-cta h2{font-size:22px;margin:0 0 6px;color:#fff;letter-spacing:-.04em}
+    .saved-cta p{color:#d7e5da;margin:0;font-size:13px}
+    .saved-cta .btn{background:#fff;color:var(--green-950);border-color:#fff;flex:0 0 auto}
+    .saved-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .saved-card{border:1px solid var(--line);background:var(--surface);border-radius:15px;padding:14px;display:flex;align-items:center;gap:10px}
+    .saved-card .saved-main{flex:1;min-width:0;border:0;background:transparent;text-align:left;color:var(--ink);padding:0}
+    .saved-card strong{display:block;font-size:.86rem}
+    .saved-card small{display:block;color:var(--muted);font-size:.73rem;margin-top:3px}
+    .saved-card .remove-save{height:40px;width:40px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--red);font-size:1.1rem}
+    .account-logged-box{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px;background:var(--green-100);border:1px solid #d7e5da;border-radius:14px}
+    .account-logged-box strong{display:block;font-size:.92rem;overflow-wrap:anywhere}
+    .account-logged-sub{margin:3px 0 0;font-size:.78rem;color:var(--green-800)}
+    body.dark-mode .account-logged-box{background:#24382e;border-color:#3c5a4a}
+
+    /* ---------- Impostazioni ---------- */
+    .accessibility-tools{margin-top:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .setting-card{border:1px solid var(--line);border-radius:var(--radius-md);padding:16px;background:var(--surface)}
+    .setting-card label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;font-weight:650;cursor:pointer}
+    .setting-card input{width:20px;height:20px;min-height:auto;accent-color:var(--green-800)}
+
+    /* ---------- Avvisi e mappa rete ---------- */
+    .alert-card{border:1px solid var(--line);border-radius:15px;padding:16px;background:var(--surface);margin-top:10px}
+    .alert-severity{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 9px;font-size:.68rem;font-weight:850;background:#fff3dd;color:#70490d;margin-bottom:9px}
+    .alert-card h3{font-size:.95rem;margin:0 0 5px}
+    .alert-card p{font-size:.82rem;color:var(--muted);margin:0}
+    .feed-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+    .feed-card{border:1px solid var(--line);border-radius:var(--radius-md);padding:15px;background:var(--surface)}
+    .feed-card h3{font-size:.9rem;margin:0 0 4px;letter-spacing:-.02em}
+    .feed-card p{font-size:.72rem;color:var(--muted);margin:2px 0 0}
+    .feed-status{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 9px;font-size:.66rem;font-weight:850;margin-bottom:8px}
+    .feed-status.ok{background:#e0f4e8;color:#135b31}
+    .feed-status.warn{background:#fff3dd;color:#70490d}
+    .feed-status.err{background:var(--red-soft);color:var(--red)}
+    body.dark-mode .feed-status.ok{background:#1d3f2c;color:#a5e3c0}
+    .stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+    .stat-card{border:1px solid var(--line);border-radius:var(--radius-md);padding:15px;background:var(--surface)}
+    .stat-card strong{display:block;font-size:1.45rem;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--green-900)}
+    body.dark-mode .stat-card strong{color:#e8f3ec}
+    .stat-card span{display:block;font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:800;margin-top:3px}
+
+    /* ---------- Toast ---------- */
+    .save-toast{position:fixed;z-index:420;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:min(480px,calc(100vw - 24px));padding:12px 12px 12px 15px;background:var(--surface);border:1px solid var(--line-strong);border-radius:16px;box-shadow:var(--shadow)}
+    .save-toast[hidden]{display:none}
+    .toast-icon{flex-shrink:0;color:var(--green-800)}
+    .toast-text{flex:1;min-width:0;font-size:.84rem}
+    .toast-text strong{color:var(--green-900)}
+    .toast-action{flex-shrink:0;min-height:44px;border:0;border-radius:12px;background:var(--green-900);color:#fff;font-weight:800;padding:9px 13px;font-size:.82rem}
+    .toast-action:hover{background:#0e3026}
+    .toast-close{flex-shrink:0;width:38px;height:38px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:1.15rem;line-height:1}
+    .toast-close:hover{background:var(--green-050);color:var(--ink)}
+
+    /* ---------- Piè di pagina e navigazione mobile ---------- */
+    .footer{border-top:1px solid var(--line);padding:22px 0 30px;color:var(--muted-2);font-size:11px;background:var(--page)}
+    .footer-inner{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+    .footer a{color:var(--muted);text-underline-offset:3px}
+    .footer-links{display:flex;gap:16px;flex-wrap:wrap}
+    .nav-mobile{display:none}
+
+    /* ---------- Finestra di accesso ---------- */
+    dialog{border:0;padding:0;background:transparent;width:min(100% - 28px,460px);max-width:460px;max-height:min(88vh,760px);overflow:visible}
+    dialog::backdrop{background:rgba(12,27,21,.58);backdrop-filter:blur(4px)}
+    .modal-card{background:var(--surface);color:var(--ink);border:1px solid rgba(255,255,255,.45);border-radius:22px;box-shadow:0 28px 90px rgba(0,0,0,.24);overflow:auto;max-height:min(88vh,760px)}
+    .modal-head{padding:22px 24px 17px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+    .modal-head .brand-mark{width:46px;height:46px;border-radius:50%}
+    .modal-head h2{font-size:22px;margin:0;letter-spacing:-.04em}
+    .modal-head p{color:var(--muted);font-size:12px;margin:5px 0 0}
+    .modal-close{border:1px solid var(--line);border-radius:50%;width:44px;height:44px;background:transparent;color:var(--muted);display:grid;place-items:center;flex:0 0 auto}
+    .modal-close svg{width:17px;height:17px}
+    .modal-body{padding:20px 24px 24px}
+    .account-tabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:var(--surface-soft);border:1px solid var(--line);border-radius:12px;gap:4px;margin:0 0 18px}
+    .account-tab{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);font-weight:750;font-size:13px}
+    .account-tab[aria-pressed="true"]{background:var(--surface);color:var(--green-900);box-shadow:0 1px 5px rgba(0,0,0,.08)}
+    .account-fields{display:grid;gap:14px}
+    .account-fields .field label{text-transform:none;letter-spacing:0;font-size:12px;color:var(--ink);margin-bottom:7px}
+    .terms-field{margin-top:2px}
+    .terms-label{display:flex;align-items:flex-start;gap:10px;font-size:12px;line-height:1.5;color:var(--ink);cursor:pointer;margin-bottom:0}
+    .terms-label input[type="checkbox"]{margin-top:2px;accent-color:var(--accent,#173d32);width:16px;height:16px;flex:none}
+    .terms-label a{text-underline-offset:3px}
+    body.dark-mode .terms-label{color:#e8f0ea}
+    body.dark-mode .account-fields .field label{color:#e8f0ea}
+    #confirmField[hidden]{display:none!important}
+    .password-wrap{position:relative}
+    .password-wrap input{padding-right:56px}
+    .password-toggle{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:44px;height:42px;border:0;background:transparent;color:var(--muted);border-radius:9px;display:grid;place-items:center}
+    .password-toggle:hover{background:var(--green-050);color:var(--green-800)}
+    #accountForm .btn-primary{width:100%;min-height:48px;margin-top:16px}
+    .account-success{margin:12px 0 0;padding:11px 14px;border-radius:12px;background:var(--green-100);color:var(--green-900);font-size:.84rem;font-weight:650}
+
+    /* ---------- Adattamento schermi ---------- */
+    @media(max-width:1050px){
+      .topbar-inner{gap:12px}
+      .nav-button{padding-inline:9px;font-size:12px}
+      .header-actions{gap:6px}
+      .header-actions .btn{padding-inline:13px}
+    }
+    @media(max-width:880px){
+      .desktop-nav{display:none}
+      .topbar-inner{height:70px}
+      .header-actions{margin-left:auto}
+      .hero-grid{grid-template-columns:1fr}
+      .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .map-canvas{height:360px}
+      .results-grid{grid-template-columns:1fr 1fr}
+    }
+    @media(max-width:700px){
+      html{scroll-padding-top:78px}
+      .wrap{width:min(100% - 30px,var(--content))}
+      .topbar-inner{height:66px;gap:8px}
+      .brand-mark{width:36px;height:36px}
+      .brand-name{font-size:13px}
+      .brand-sub{font-size:9px}
+      .header-actions{gap:6px}
+      .header-actions .icon-button{display:none}
+      .header-actions .btn{min-height:44px;padding:8px 11px;font-size:11px}
+      .hero{padding:28px 0 14px}
+      .hero-top{display:block;margin-bottom:16px}
+      h1{font-size:clamp(34px,10vw,44px)}
+      .hero-copy{font-size:14px;max-width:360px}
+      .hero-aside{display:none}
+      .planner{padding:18px 16px}
+      .panel-heading{margin-bottom:15px}
+      .panel-heading h2{font-size:17px}
+      .place-fields{grid-template-columns:minmax(0,1fr) 42px;gap:7px}
+      .place-field input{height:51px;font-size:.96rem}
+      .swap-button{width:42px;height:42px}
+      .search-options{grid-template-columns:1fr;margin:10px 0 2px;gap:9px}
+      .planner-actions{align-items:stretch}
+      .planner-actions .btn-primary{width:100%;min-width:0}
+      .planner-actions .btn-quiet{width:100%}
+      .feature-art{width:120px;height:120px}
+      .side-feature h2{font-size:21px}
+      .section{padding:22px 0}
+      .section-head h2{font-size:21px}
+      .service-card{padding:15px;min-height:140px}
+      .service-card .tile-icon{margin-bottom:12px}
+      .lower-grid{grid-template-columns:1fr}
+      .map-canvas{height:44vh;min-height:260px;max-height:380px}
+      .results-grid{grid-template-columns:1fr;gap:9px}
+      .journey-card{padding:13px}
+      .journey-times strong{font-size:1.35rem}
+      .journey-detail{padding:14px}
+      .detail-header h3{font-size:1rem}
+      .page-view{padding:28px 0 110px}
+      .page-card{padding:18px 15px}
+      .search-row{grid-template-columns:1fr}
+      .search-row .btn{width:100%}
+      .nearby-layout{grid-template-columns:1fr;gap:12px}
+      .nearby-map-card{order:0}
+      .nearby-map-card .map-canvas{height:25vh;min-height:190px}
+      .stop-board{padding:13px}
+      .stop-result{grid-template-columns:39px minmax(0,1fr) auto;padding:11px;gap:8px}
+      .line-results{grid-template-columns:1fr}
+      .line-detail{padding:13px}
+      .saved-list{grid-template-columns:1fr}
+      .saved-cta{display:block;padding:22px 18px}
+      .saved-cta .btn{margin-top:16px;width:100%}
+      .accessibility-tools{grid-template-columns:1fr}
+      .feed-grid{grid-template-columns:1fr}
+      .footer{padding-bottom:104px}
+      .footer-inner{display:block}
+      .footer-links{margin-top:10px}
+      .a11y-fab{right:12px;bottom:calc(76px + env(safe-area-inset-bottom));width:48px;height:48px;min-width:48px;padding:0;justify-content:center;gap:0}
+      .a11y-fab span{display:none}
+      .a11y-panel{right:12px;bottom:calc(136px + env(safe-area-inset-bottom));max-height:min(60vh,440px)}
+      .nav-mobile{position:fixed;z-index:220;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:8px 8px max(8px,env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+      body.dark-mode .nav-mobile{background:rgba(16,31,25,.97)}
+      .mobile-item{min-height:52px;border:0;border-radius:12px;background:transparent;color:#58675f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:750;text-decoration:none}
+      body.dark-mode .mobile-item{color:#c9d6ce}
+      .mobile-item svg{width:19px;height:19px}
+      .mobile-item[aria-current="page"]{color:var(--green-900);background:var(--green-050)}
+      body.dark-mode .mobile-item[aria-current="page"]{color:#fff;background:#254537}
+      .modal-head{padding:18px 16px 14px}
+      .modal-body{padding:16px 16px 20px}
+    }
+    @media(max-width:380px){
+      .topbar-inner{gap:4px}
+      .brand{gap:7px}
+      .brand-mark{width:32px;height:32px}
+      .brand-name{font-size:11px}
+      .brand-sub{display:none}
+      .header-actions{gap:4px;margin-left:0}
+      .header-actions .btn{padding-inline:8px;font-size:10px}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+    body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+
+    /* Preferenze di accessibilità aggiuntive */
+    body.underline-links :is(a,summary):not(.btn):not(.nav-button):not(.mobile-item):not(.brand){text-decoration:underline;text-underline-offset:3px}
+    body.focus-highlight :focus{outline:3px solid #a45b00!important;outline-offset:2px!important}
+
+    /* Pulsante flottante e pannello di accessibilità (ogni pagina) */
+    .a11y-fab{position:fixed;right:18px;bottom:22px;z-index:230;display:inline-flex;align-items:center;gap:8px;min-height:48px;min-width:48px;padding:0 18px 0 14px;border:1px solid rgba(255,255,255,.28);border-radius:999px;background:#173d32;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 10px 28px rgba(16,43,36,.35)}
+    .a11y-fab:hover{background:#102b24}
+    .a11y-fab:focus-visible{outline:3px solid #a45b00;outline-offset:2px}
+    body.dark-mode .a11y-fab{background:#254537;border-color:#4c6155}
+    body.dark-mode .a11y-fab:focus-visible{outline-color:#d98e2b}
+    body.dark-mode.focus-highlight :focus{outline-color:#d98e2b!important}
+    body.dark-mode .direction-tabs button[aria-pressed="true"]{color:#e6f2ea}
+    body.dark-mode .tile-icon{color:#cfe6d8}
+    body.dark-mode .error-box{color:#ffb3ae}
+    body.dark-mode .feed-status.err{background:#4a221f;color:#ffab9e}
+    body.dark-mode .notice-label{background:#4a221f;color:#ffab9e}
+    body.dark-mode .place-symbol.end{color:#ffab9e}
+    body.dark-mode .timeline-item.walk .timeline-dot{border-color:#8fa398}
+    body.dark-mode .timeline-item.transfer .timeline-dot{border-color:#7ab5e8}
+    body.dark-mode .live-dot{background:#3ecf7e}
+    body.dark-mode .status-dot{background:#7fd8a4}
+    body.high-contrast .a11y-fab{border-color:#000}
+    .a11y-panel{position:fixed;right:18px;bottom:82px;z-index:231;width:min(320px,calc(100vw - 36px));max-height:min(72vh,500px);overflow-y:auto;background:var(--surface,#fff);border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px;box-shadow:var(--shadow,0 18px 50px rgba(16,43,36,.18))}
+    .a11y-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+    .a11y-panel-head h2{margin:0;font-size:15px}
+    .a11y-close{width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+    .a11y-close:hover{background:var(--green-050);color:var(--green-800)}
+    .a11y-panel-sub{margin:0 0 6px;font-size:11.5px;color:var(--muted);line-height:1.45}
+    .a11y-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+    .a11y-row label{display:flex;align-items:center;gap:9px;cursor:pointer;color:var(--ink)}
+    .a11y-row input[type="checkbox"]{width:19px;height:19px;margin:0;accent-color:#173d32;flex:none}
+    .a11y-textsize{display:flex;align-items:center;gap:8px}
+    .a11y-textsize button{min-width:44px;min-height:44px;border:1px solid var(--line-strong,#3d4c42);border-radius:10px;background:var(--green-050,#eef4ef);color:var(--ink);font:inherit;font-weight:800;cursor:pointer}
+    .a11y-textsize button:hover{background:var(--green-100,#dfece3)}
+    #a11yTextScale{font-size:12px;color:var(--muted);min-width:42px;text-align:center}
+    .a11y-reset{width:100%;margin-top:12px;min-height:44px}
+    .a11y-kbd{margin:12px 0 0;font-size:11px;color:var(--muted);line-height:1.6}
+    .a11y-kbd kbd{background:var(--green-050,#eef4ef);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:inherit;font-size:10.5px}
+    .route-a11y-note{margin:12px 0 0;font-size:12px;color:var(--muted);line-height:1.55;border-top:1px solid var(--line);padding-top:10px}
+    .route-a11y-note a{text-underline-offset:3px}
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#contenuto">Vai al contenuto principale</a>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#viaggia" aria-label="Trasportu e Sardigna, pagina iniziale" data-view-link="journey">
+        <span class="brand-mark" aria-hidden="true"><img src="/images/mascot-256.png" alt="" width="42" height="42"></span>
+        <span class="brand-name">Trasportu e Sardigna<span class="brand-sub">La Sardegna, più vicina</span></span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Sezioni principali">
+        <button class="nav-button" type="button" data-view="journey" aria-current="page">Viaggia</button>
+        <button class="nav-button" type="button" data-view="stops">Fermate</button>
+        <button class="nav-button" type="button" data-view="lines">Linee</button>
+        <button class="nav-button" type="button" data-view="map">Mappa</button>
+        <button class="nav-button" type="button" data-view="alerts">Avvisi</button>
+        <button class="nav-button" type="button" data-view="saved">Salvati</button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="icon-button" id="headerLocation" aria-label="Usa la mia posizione" title="La mia posizione">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+        </button>
+        <button type="button" class="icon-button" id="settingsShortcut" aria-label="Apri le impostazioni di accessibilità" title="Accessibilità">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="7.5" r="1.2"/><path d="M7.5 11h9M12 11v7m0-4-3 3m3-3 3 3"/></svg>
+        </button>
+        <span id="authButtons" style="display:contents">
+          <button class="btn btn-secondary" type="button" data-open-auth="login">Accedi</button>
+          <button class="btn btn-primary" type="button" data-open-auth="register">Registrati</button>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenuto">
+    <!-- ======================= VIAGGIA ======================= -->
+    <section class="view" id="screen-journey" data-screen="journey" aria-labelledby="journeyHeading">
+      <div class="wrap hero">
+        <div class="hero-top">
+          <div>
+            <p class="eyebrow">Il tuo viaggio, in un unico posto</p>
+            <h1 id="journeyHeading">Dove vuoi andare?</h1>
+            <p class="hero-copy">Confronta autobus e treni, trova le fermate e organizza il tuo spostamento in Sardegna.</p>
+          </div>
+          <p class="hero-aside">Informazioni aggiornate in base ai dati resi disponibili dagli operatori.</p>
+        </div>
+
+        <div class="hero-grid">
+          <section class="panel planner" aria-labelledby="searchTitle">
+            <div class="panel-heading">
+              <div>
+                <h2 id="searchTitle">Pianifica un viaggio</h2>
+                <p>Inserisci partenza e destinazione, poi scegli quando partire.</p>
+              </div>
+              <span class="status-pill"><span class="status-dot" aria-hidden="true"></span>Orari GTFS ufficiali</span>
+            </div>
+
+            <form id="journeyForm" novalidate>
+              <div class="place-fields">
+                <div class="place-stack">
+                  <div class="place-field autocomplete" id="fromBox">
+                    <span class="place-symbol start" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg></span>
+                    <label for="journeyFrom">Partenza</label>
+                    <input id="journeyFrom" type="text" placeholder="Comune, indirizzo o fermata" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fromOptions" aria-describedby="fromError" required>
+                    <div class="suggestions" id="fromOptions" role="listbox" aria-label="Suggerimenti per la partenza" hidden></div>
+                    <p id="fromError" class="field-error"></p>
+                    <span id="fromStatus" class="sr-only" role="status" aria-live="polite"></span>
+                  </div>
+                  <div class="place-field autocomplete" id="toBox">
+                    <span class="place-symbol end" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M20 10c0 5.1-8 12-8 12S4 15.1 4 10a8 8 0 1 1 16 0Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" fill="currentColor"/></svg></span>
+                    <label for="journeyTo">Destinazione</label>
+                    <input id="journeyTo" type="text" placeholder="Dove vuoi arrivare?" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="toOptions" aria-describedby="toError" required>
+                    <div class="suggestions" id="toOptions" role="listbox" aria-label="Suggerimenti per la destinazione" hidden></div>
+                    <p id="toError" class="field-error"></p>
+                    <span id="toStatus" class="sr-only" role="status" aria-live="polite"></span>
+                  </div>
+                </div>
+                <button class="swap-button" id="swapPoints" type="button" aria-label="Inverti partenza e destinazione" title="Inverti località"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 7h12l-3-3m3 3-3 3M17 17H5l3 3m-3-3 3-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              </div>
+
+              <div class="search-options">
+                <div class="option-field"><label for="journeyDateTime">Quando</label><input id="journeyDateTime" type="datetime-local" required></div>
+                <div class="option-field"><label for="sortItineraries">Ordina i risultati</label><select id="sortItineraries"><option value="arrival">Arrivo più rapido</option><option value="duration">Durata minore</option><option value="transfers">Meno cambi</option><option value="departure">Partenza prima</option></select></div>
+              </div>
+
+              <details class="filter-toggle">
+                <summary>Preferenze di viaggio</summary>
+                <div class="filter-box">
+                  <fieldset style="border:0;padding:0;margin:0">
+                    <legend style="font-weight:800;font-size:.78rem;padding:0 4px">Mezzi di trasporto</legend>
+                    <div class="mode-options">
+                      <label class="check-label"><input type="checkbox" name="mode" value="bus" checked> Autobus</label>
+                      <label class="check-label"><input type="checkbox" name="mode" value="train" checked> Treni</label>
+                      <label class="check-label"><input type="checkbox" name="mode" value="other"> Altri collegamenti</label>
+                    </div>
+                  </fieldset>
+                  <div class="filter-row">
+                    <div class="option-field"><label for="maxTransfers">Numero massimo di cambi</label><select id="maxTransfers"><option value="0">Diretti, senza cambi</option><option value="1" selected>Fino a 1 cambio</option></select></div>
+                  </div>
+                </div>
+              </details>
+
+              <div class="planner-actions">
+                <button class="btn btn-primary" id="searchButton" type="submit">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                  Cerca collegamenti
+                </button>
+                <button class="btn btn-quiet" id="useLocation" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+                  Usa la mia posizione
+                </button>
+                <button class="text-button" type="button" id="resetFilters">Azzera filtri</button>
+              </div>
+              <p id="journeyError" class="form-error" role="alert"></p>
+              <p class="field-hint">Scegli un suggerimento dall'elenco per confermare ogni località. Le previsioni live compaiono solo quando la fonte le fornisce.</p>
+            </form>
+          </section>
+
+          <aside class="side-stack" aria-label="Accesso rapido ai servizi">
+            <div class="side-feature">
+              <p class="section-kicker">La rete, più semplice</p>
+              <h2>Un solo punto di partenza.</h2>
+              <p>Consulta fermate, linee e collegamenti con un'esperienza pensata per tutta la Sardegna.</p>
+              <a class="btn" href="#fermate" data-view-link="stops">Esplora le fermate</a>
+              <img class="feature-art" src="/images/mascot-256.png" alt="" width="160" height="160">
+            </div>
+            <div class="feature-tiles">
+              <button class="feature-tile" type="button" id="quickNearby">
+                <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></span>
+                <div><strong>Fermate vicine</strong><span>Entro 2 km dalla tua posizione.</span></div>
+              </button>
+              <button class="feature-tile" type="button" id="quickLocation">
+                <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 10c0 5.1-8 12-8 12S4 15.1 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+                <div><strong>Usa la posizione</strong><span>Parti dal punto in cui ti trovi.</span></div>
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <div class="wrap">
+        <section class="panel map-card" aria-labelledby="journeyMapTitle" style="margin-top:16px">
+          <div class="map-head">
+            <div><h2 id="journeyMapTitle">Mappa del percorso</h2><div class="map-meta" id="journeyMapMeta">La mappa si adatterà al percorso selezionato</div></div>
+            <div class="map-quick-actions">
+              <button type="button" id="journeyMapLocate" class="icon-button" aria-label="Centra sulla mia posizione" title="La mia posizione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
+              <button type="button" id="journeyMapFit" class="icon-button" aria-label="Adatta la mappa al percorso" title="Adatta al percorso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+            </div>
+          </div>
+          <div id="journeyMap" class="map-canvas" role="application" aria-label="Mappa interattiva del viaggio. La descrizione testuale sotto la mappa riporta i punti e i tratti del percorso."></div>
+          <div id="journeyMapFallback" class="map-fallback" hidden>Mappa non disponibile. Puoi comunque consultare i risultati e le istruzioni testuali del viaggio.</div>
+          <details class="map-alt"><summary>Descrizione testuale della mappa</summary><ol id="journeyMapDescription"><li>La mappa mostra la Sardegna. Dopo una ricerca verranno elencate qui le fermate e le tratte del viaggio.</li></ol></details>
+        </section>
+
+        <section id="journeyResults" class="results-section" aria-labelledby="resultsTitle" hidden>
+          <div class="results-top">
+            <div><h2 id="resultsTitle">Percorsi disponibili</h2><p class="results-caption" id="resultsCaption">Seleziona il percorso più adatto al tuo viaggio.</p></div>
+            <select id="resultsSort" class="sort-select" aria-label="Ordina i percorsi"><option value="arrival">Arrivo più rapido</option><option value="duration">Durata minore</option><option value="transfers">Meno cambi</option><option value="departure">Partenza prima</option></select>
+          </div>
+          <div id="journeyCards" class="results-grid"></div>
+          <section id="journeyDetail" class="panel journey-detail" aria-labelledby="journeyDetailTitle" hidden>
+            <div class="detail-header">
+              <div><h3 id="journeyDetailTitle">Dettagli del viaggio</h3><p id="journeyDetailSub"></p></div>
+              <button id="saveJourney" type="button" class="btn btn-secondary">Salva viaggio</button>
+            </div>
+            <ol id="journeyTimeline" class="timeline"></ol>
+            <p class="route-a11y-note"><strong>Accessibilità del percorso: informazione non disponibile.</strong> I dati pubblicati dagli operatori non indicano l'accessibilità di fermate, veicoli e assistenza. Prima di viaggiare chiedi informazioni all'operatore che effettua il servizio. <a href="/documenti-legali/pagine/accessibilita">Informazioni sull'accessibilità del servizio</a>.</p>
+            <div class="detail-actions">
+              <button type="button" id="startGuidance" class="btn btn-primary">Segui questo viaggio</button>
+              <button type="button" id="closeJourneyDetail" class="btn btn-secondary">Chiudi dettagli</button>
+            </div>
+            <div id="guidancePanel" class="guidance-panel" role="status" aria-live="off" hidden></div>
+          </section>
+          <div id="journeyLiveStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+        </section>
+      </div>
+
+      <div class="wrap section">
+        <div class="section-head">
+          <div><p class="section-kicker">Esplora</p><h2>Di cosa hai bisogno?</h2><p>Vai direttamente alla funzione che ti serve.</p></div>
+          <a class="text-button" href="#mappa" data-view-link="map" style="text-decoration:none">Scopri la rete</a>
+        </div>
+        <div class="service-grid">
+          <a class="service-card" href="#fermate" data-view-link="stops">
+            <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg></span>
+            <h3>Fermate</h3><p>Trova una fermata e consulta le prossime partenze.</p>
+          </a>
+          <a class="service-card" href="#linee" data-view-link="lines">
+            <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V5m14 14V5M5 8h14M5 16h14"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/></svg></span>
+            <h3>Linee</h3><p>Cerca autobus e treni per numero, nome o destinazione.</p>
+          </a>
+          <a class="service-card" href="#mappa" data-view-link="map">
+            <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15m6-12v15"/></svg></span>
+            <h3>Mappa</h3><p>Esplora il territorio e visualizza le fermate della rete.</p>
+          </a>
+          <a class="service-card" href="#avvisi" data-view-link="alerts">
+            <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg></span>
+            <h3>Avvisi</h3><p>Comunicazioni, variazioni e stato dei dati degli operatori.</p>
+          </a>
+        </div>
+        <div class="lower-grid">
+          <div class="empty-state">
+            <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+            <div><strong>Partenze vicino a te</strong><p>Consenti la posizione o cerca una fermata per visualizzare i prossimi passaggi.</p></div>
+          </div>
+          <div class="account-teaser">
+            <h3>Porta con te i tuoi preferiti</h3>
+            <p>Accedi per ritrovare viaggi, fermate e linee salvate su tutti i dispositivi.</p>
+            <button type="button" class="btn btn-secondary" data-open-auth="register">Crea un account</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= FERMATE ======================= -->
+    <section class="view page-view" id="screen-stops" data-screen="stops" aria-labelledby="stopsHeading" hidden>
+      <div class="wrap">
+        <div class="page-title"><p class="eyebrow">Informazioni alle fermate</p><h1 id="stopsHeading">Trova una fermata.</h1><p>Cerca per nome o località, oppure usa la posizione per individuare le fermate vicine e le prossime partenze.</p></div>
+        <section class="panel page-card" aria-labelledby="stopSearchTitle">
+          <h2 id="stopSearchTitle">Cerca una fermata</h2>
+          <p>Inserisci il nome della fermata o del comune, oppure usa la tua posizione.</p>
+          <form id="stopSearchForm" novalidate>
+            <div class="search-row">
+              <div class="field autocomplete" id="stopSearchBox">
+                <label for="stopSearch">Fermata o località</label>
+                <input id="stopSearch" type="search" placeholder="Es. Piazza Matteotti, Cagliari" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="stopOptions" aria-describedby="stopSearchError">
+                <div class="suggestions" id="stopOptions" role="listbox" aria-label="Fermate suggerite" hidden></div>
+                <p class="field-error" id="stopSearchError"></p>
+                <span id="stopSearchStatus" class="sr-only" role="status" aria-live="polite"></span>
+              </div>
+              <button id="stopSearchButton" class="btn btn-secondary" type="submit">Cerca fermata</button>
+              <button id="nearbyButton" class="btn btn-primary" type="button">Vicino a me</button>
+            </div>
+          </form>
+          <p id="nearbyStatus" class="status-note" role="status" aria-live="polite">Consenti la posizione per trovare le fermate nel raggio di 2 km.</p>
+        </section>
+        <div class="nearby-layout">
+          <section aria-labelledby="nearbyListTitle">
+            <div class="section-title"><h2 id="nearbyListTitle">Fermate nelle vicinanze</h2><span class="map-meta" id="nearbyCount"></span></div>
+            <div id="nearbyStops" class="nearby-list"><div class="empty-state"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><strong>Trova una fermata</strong><p>Usa la tua posizione oppure cerca il nome della fermata.</p></div></div></div>
+          </section>
+          <div>
+            <section class="panel map-card nearby-map-card" aria-labelledby="stopsMapTitle">
+              <div class="map-head">
+                <div><h2 id="stopsMapTitle">Mappa delle fermate</h2><div class="map-meta" id="stopsMapMeta">Fermate vicine e posizione</div></div>
+                <button type="button" class="refresh-button" id="stopsMapLocate">Centra posizione</button>
+              </div>
+              <div id="stopsMap" class="map-canvas" role="application" aria-label="Mappa delle fermate vicine. Le stesse fermate sono elencate in forma testuale."></div>
+              <div id="stopsMapFallback" class="map-fallback" hidden>Mappa non disponibile. L'elenco delle fermate vicine resta consultabile.</div>
+              <details class="map-alt"><summary>Descrizione testuale della mappa</summary><ol id="stopsMapDescription"><li>Le fermate trovate sono elencate nella colonna dedicata.</li></ol></details>
+            </section>
+            <section id="stopBoard" class="panel stop-board" aria-labelledby="boardTitle" style="margin-top:16px">
+              <div class="board-heading">
+                <div><h2 id="boardTitle">Prossime partenze</h2><p id="boardSub">Seleziona una fermata per vedere le linee e gli orari.</p></div>
+                <div class="board-actions">
+                  <button type="button" id="favoriteStop" class="refresh-button" disabled>Salva</button>
+                  <button type="button" id="refreshDepartures" class="refresh-button" disabled>Aggiorna</button>
+                </div>
+              </div>
+              <div id="departureList" class="departure-list"><div class="empty-state"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V7l8-4 8 4v13M8 20v-6h8v6"/></svg></span><div><strong>Nessuna fermata selezionata</strong><p>Quando scegli una fermata, qui trovi destinazioni e attese.</p></div></div></div>
+              <p class="board-note" id="boardNote">Il verde indica una previsione live verificata; gli orari programmati sono contrassegnati separatamente.</p>
+              <div id="departureLiveStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= LINEE ======================= -->
+    <section class="view page-view" id="screen-lines" data-screen="lines" aria-labelledby="linesHeading" hidden>
+      <div class="wrap">
+        <div class="page-title"><p class="eyebrow">Rete regionale</p><h1 id="linesHeading">Linee e percorsi.</h1><p>Trova una linea per numero, nome, operatore o destinazione e consulta le fermate del percorso.</p></div>
+        <section class="panel page-card" aria-labelledby="lineSearchTitle">
+          <h2 id="lineSearchTitle">Cerca una linea</h2>
+          <p>Puoi cercare per numero, nome o località servita.</p>
+          <form id="lineSearchForm">
+            <div class="search-row">
+              <div class="field"><label for="lineSearch">Numero o nome della linea</label><input id="lineSearch" type="search" placeholder="Es. 1, 10, Cagliari – Quartu" autocomplete="off"></div>
+              <button class="btn btn-primary" id="lineSearchButton" type="submit">Cerca linee</button>
+            </div>
+          </form>
+          <p id="lineSearchStatus" class="status-note" role="status" aria-live="polite">I risultati dipendono dalle linee presenti nei feed GTFS degli operatori.</p>
+          <div id="lineResults" class="line-results"><div class="empty-state" style="grid-column:1/-1"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19V5m14 14V5M5 8h14M5 16h14"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/></svg></span><div><strong>Cerca una linea</strong><p>Puoi cercare per numero, nome o destinazione.</p></div></div></div>
+        </section>
+        <section id="lineDetail" class="panel line-detail" aria-labelledby="lineDetailTitle" hidden>
+          <div class="detail-header">
+            <div><p class="eyebrow">Dettaglio linea</p><h2 id="lineDetailTitle" style="margin:0;font-size:1.15rem"></h2><p id="lineDetailSub" style="margin:4px 0 0;color:var(--muted);font-size:.8rem"></p></div>
+            <button id="favoriteLine" class="btn btn-secondary" type="button">Salva linea</button>
+          </div>
+          <div class="direction-tabs" id="directionTabs" role="group" aria-label="Direzione della linea"></div>
+          <div id="lineStops" class="line-stops"></div>
+          <div id="lineMapWrap" class="panel map-card" style="margin-top:14px">
+            <div class="map-head">
+              <div><h3>Tracciato della linea</h3><div id="lineMapMeta" class="map-meta">Seleziona una direzione</div></div>
+              <button class="refresh-button" id="lineMapFit" type="button">Adatta mappa</button>
+            </div>
+            <div id="lineMap" class="map-canvas" style="height:270px" role="application" aria-label="Mappa del tracciato della linea; l'elenco fermate è disponibile in testo sopra."></div>
+            <div id="lineMapFallback" class="map-fallback" hidden>La mappa non è disponibile. La sequenza delle fermate resta consultabile sopra.</div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ======================= MAPPA ======================= -->
+    <section class="view page-view" id="screen-map" data-screen="map" aria-labelledby="mapHeading" hidden>
+      <div class="wrap">
+        <div class="page-title"><p class="eyebrow">Esplora il territorio</p><h1 id="mapHeading">La rete, vista da vicino.</h1><p>Una mappa unica per orientarti tra le fermate della rete: muoviti o ingrandisci per caricare le fermate dell'area visibile.</p></div>
+        <section class="panel map-card" aria-labelledby="networkMapTitle">
+          <div class="map-head">
+            <div><h2 id="networkMapTitle">Fermate della rete</h2><div class="map-meta" id="networkMapMeta">Sto caricando le fermate dell'area…</div></div>
+            <button type="button" class="refresh-button" id="networkMapLocate">La mia posizione</button>
+          </div>
+          <div id="networkMap" class="map-canvas" style="height:520px" role="application" aria-label="Mappa interattiva della rete di trasporto. L'elenco testuale delle fermate è disponibile nella sezione Fermate."></div>
+          <div id="networkMapFallback" class="map-fallback" hidden>Mappa non disponibile. Puoi cercare le fermate per nome nella sezione Fermate.</div>
+          <details class="map-alt"><summary>Descrizione textuale della mappa</summary><ol id="networkMapDescription"><li>La mappa mostra le fermate dei dati GTFS importati nel riquadro visibile, fino a un massimo di 300 punti.</li></ol></details>
+        </section>
+        <div class="stats-grid" id="networkStats" aria-live="polite"></div>
+        <div class="notice">Ogni punto corrisponde a una fermata dei dati GTFS ufficiali importati (treni e autobus; le fermate CTM si consultano dalla sezione Fermate). Tocca un punto per aprire le prossime partenze. Se un'area appare vuota, ingrandisci: le fermate si caricano dinamicamente.</div>
+      </div>
+    </section>
+
+    <!-- ======================= AVVISI ======================= -->
+    <section class="view page-view" id="screen-alerts" data-screen="alerts" aria-labelledby="alertsHeading" hidden>
+      <div class="wrap">
+        <div class="page-title"><p class="eyebrow">Stato del servizio</p><h1 id="alertsHeading">Avvisi e aggiornamenti.</h1><p>Variazioni, interruzioni e comunicazioni degli operatori raccolte in un unico spazio, con lo stato di aggiornamento dei dati.</p></div>
+        <section class="panel page-card" aria-labelledby="alertsTitle">
+          <div class="panel-heading" style="margin-bottom:6px">
+            <div><h2 id="alertsTitle">Comunicazioni di servizio</h2><p id="alertsMeta">Carico gli avvisi degli operatori…</p></div>
+            <span class="status-pill"><span class="status-dot" aria-hidden="true"></span>Fonti ufficiali</span>
+          </div>
+          <div id="alertsList"></div>
+        </section>
+        <section class="panel page-card" aria-labelledby="officialTitle" style="margin-top:16px">
+          <div class="panel-heading" style="margin-bottom:6px">
+            <div><h2 id="officialTitle">Comunicazioni ufficiali degli operatori</h2>
+            <p>Ogni ente pubblica avvisi, variazioni e comunicati sul proprio sito ufficiale: qui trovi i collegamenti diretti, sempre aggiornati rispetto a ciò che ciascun operatore pubblica. Le comunicazioni automatiche compaiono nel riquadro sopra non appena gli operatori le rendono disponibili nei feed GTFS-RT.</p></div>
+          </div>
+          <div class="feed-grid">
+            <article class="feed-card"><h3>Trenitalia</h3><p>Comunicati e novità dei servizi ferroviari regionali in Sardegna.</p><p><a href="https://www.trenitalia.com/it/chi-siamo/comunicati-stampa/" target="_blank" rel="noopener">Apri i comunicati di Trenitalia<span class="sr-only"> (si apre in una nuova finestra)</span></a></p></article>
+            <article class="feed-card"><h3>ARST</h3><p>Avvisi per la clientela: sospensioni, deviazioni, variazioni di percorso e scioperi.</p><p><a href="https://www.arst.sardegna.it/category/news/" target="_blank" rel="noopener">Apri le news di ARST<span class="sr-only"> (si apre in una nuova finestra)</span></a></p></article>
+            <article class="feed-card"><h3>CTM Cagliari</h3><p>Comunicati su deviazioni, lavori e modifiche alle linee urbane di Cagliari.</p><p><a href="https://www.ctmcagliari.it/comunicati/" target="_blank" rel="noopener">Apri i comunicati della CTM<span class="sr-only"> (si apre in una nuova finestra)</span></a></p></article>
+            <article class="feed-card"><h3>ATP Sassari</h3><p>Comunicazioni su orari, percorsi e variazioni del servizio di Sassari.</p><p><a href="https://www.atpsassari.it/comunicazioni" target="_blank" rel="noopener">Apri le comunicazioni di ATP Sassari<span class="sr-only"> (si apre in una nuova finestra)</span></a></p></article>
+            <article class="feed-card"><h3>ATP Nuoro</h3><p>Comunicazioni su orari, percorsi e deviazioni delle linee di Nuoro.</p><p><a href="https://www.atpnuoro.it/comunicazioni" target="_blank" rel="noopener">Apri le comunicazioni di ATP Nuoro<span class="sr-only"> (si apre in una nuova finestra)</span></a></p></article>
+            <article class="feed-card"><h3>ASPO Olbia</h3><p>Avvisi del servizio urbano di Olbia nella sezione «ASPO informa».</p><p><a href="https://www.aspo.it/category/aspo-informa/" target="_blank" rel="noopener">Apri ASPO informa<span class="sr-only"> (si apre in una nuova finestra)</span></a></p></article>
+            <article class="feed-card"><h3>Sardegna Mobilità</h3><p>Notizie della Regione sul trasporto pubblico regionale, comprese le linee contributate.</p><p><a href="https://www.sardegnamobilita.it/Informazioni/notizie" target="_blank" rel="noopener">Apri le notizie di Sardegna Mobilità<span class="sr-only"> (si apre in una nuova finestra)</span></a></p></article>
+            <article class="feed-card"><h3>Scioperi nazionali</h3><p>Calendario ufficiale degli scioperi nel trasporto, aggiornato dal Ministero delle infrastrutture e dei trasporti.</p><p><a href="https://www.mit.gov.it/calendario-scioperi" target="_blank" rel="noopener">Apri il calendario scioperi del MIT<span class="sr-only"> (si apre in una nuova finestra)</span></a></p></article>
+          </div>
+          <p class="form-note">I collegamenti portano alle pagine ufficiali degli enti, che sono la fonte sempre aggiornata di ciascuna comunicazione. Per le linee contributate (aziende locali) fa fede la singola azienda; le notizie regionali sono pubblicate da Sardegna Mobilità.</p>
+        </section>
+        <section class="panel page-card" aria-labelledby="feedsTitle" style="margin-top:16px">
+          <h2 id="feedsTitle">Stato dei dati degli operatori</h2>
+          <p>Aggiornamento dei feed GTFS importati: ultimo import, versione e copertura di ogni operatore.</p>
+          <div class="feed-grid" id="feedsStatus"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ======================= SALVATI ======================= -->
+    <section class="view page-view" id="screen-saved" data-screen="saved" aria-labelledby="savedHeading" hidden>
+      <div class="wrap">
+        <div class="page-title"><p class="eyebrow">Il tuo spazio personale</p><h1 id="savedHeading">I tuoi salvati.</h1><p>Ritrova rapidamente viaggi, fermate e linee che consulti più spesso.</p></div>
+
+        <div id="savedCta" class="saved-cta">
+          <div><h2>Un account, tutti i tuoi viaggi.</h2><p>Accedi o registrati per sincronizzare i preferiti sui tuoi dispositivi.</p></div>
+          <button class="btn" type="button" data-open-auth="register">Crea il tuo account</button>
+        </div>
+
+        <section class="panel page-card" aria-labelledby="accountTitle" id="accountPanel">
+          <div class="section-title"><h2 id="accountTitle">Account</h2><span class="map-meta" id="accountPanelSub">Registrati per salvare i tuoi elementi</span></div>
+          <div id="accountLogged" hidden>
+            <div class="account-logged-box">
+              <div>
+                <strong id="accountEmailText"></strong>
+                <p class="account-logged-sub">Preferiti sincronizzati con il tuo account.</p>
+              </div>
+              <button type="button" id="accountLogout" class="btn btn-secondary">Esci dall'account</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel page-card" style="margin-top:16px" aria-labelledby="favoritesTitle">
+          <div class="section-title"><h2 id="favoritesTitle">Preferiti</h2><span class="map-meta">Sincronizzati con il tuo account</span></div>
+          <div id="savedList" class="saved-list"><div class="empty-state" style="grid-column:1/-1"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z"/></svg></span><div><strong>Non hai ancora salvato nulla</strong><p>Registrati o accedi, poi usa il pulsante «Salva» su fermate, linee e viaggi.</p></div></div></div>
+          <p class="status-note">I preferiti sono legati al tuo account: ti seguono su tutti i dispositivi quando accedi. Puoi comunque rimuovere un preferito esistente senza account.</p>
+        </section>
+      </div>
+    </section>
+
+    <!-- ======================= IMPOSTAZIONI ======================= -->
+    <section class="view page-view" id="screen-settings" data-screen="settings" aria-labelledby="settingsHeading" hidden>
+      <div class="wrap">
+        <div class="page-title"><p class="eyebrow">Un'esperienza adatta a te</p><h1 id="settingsHeading">Impostazioni di lettura.</h1><p>Personalizza la visualizzazione. Le impostazioni si applicano subito e restano salvate in questo browser; non sostituiscono le funzioni di accessibilità del dispositivo.</p></div>
+        <section class="panel page-card">
+          <h2>Preferenze di accessibilità</h2>
+          <p>Le modifiche si applicano subito all'interfaccia.</p>
+          <div class="accessibility-tools">
+            <div class="setting-card"><label for="largeText">Testo più grande<input id="largeText" type="checkbox"></label></div>
+            <div class="setting-card"><label for="highContrast">Contrasto elevato<input id="highContrast" type="checkbox"></label></div>
+            <div class="setting-card"><label for="reduceMotion">Riduci animazioni<input id="reduceMotion" type="checkbox"></label></div>
+            <div class="setting-card"><label for="darkMode">Modalità scura<input id="darkMode" type="checkbox"></label></div>
+            <div class="setting-card"><label for="underlineLinks">Sottolinea i collegamenti<input id="underlineLinks" type="checkbox"></label></div>
+            <div class="setting-card"><label for="focusHighlight">Evidenzia il focus<input id="focusHighlight" type="checkbox"></label></div>
+          </div>
+          <div class="notice">L'interfaccia rispetta anche la preferenza di movimento ridotto del sistema operativo quando l'opzione non è stata modificata manualmente.</div>
+        </section>
+      </div>
+    </section>
+
+    <button type="button" id="a11yFab" class="a11y-fab" aria-expanded="false" aria-controls="a11yPanel" aria-label="Apri le impostazioni di accessibilità">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="4.8" r="2.1"/><path d="M4.5 8.4 12 9.2l7.5-.8"/><path d="M5 9 3 20h4l1-6 4-.4 4 .4 1 6h4l-2-11"/></svg>
+    <span>Accessibilità</span>
+  </button>
+  <div id="a11yPanel" class="a11y-panel" role="region" aria-label="Preferenze di accessibilità" hidden>
+    <div class="a11y-panel-head">
+      <h2>Accessibilità</h2>
+      <button type="button" id="a11yClose" class="a11y-close" aria-label="Chiudi il pannello di accessibilità"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <p class="a11y-panel-sub">Le preferenze si applicano subito e restano salvate in questo browser. Trovi le stesse opzioni nella sezione Impostazioni.</p>
+    <div class="a11y-row" style="border-top:0;padding-top:4px">
+      <span id="a11yTextLabel">Dimensione testo</span>
+      <div class="a11y-textsize" role="group" aria-label="Dimensione del testo">
+        <button type="button" id="a11yTextDown" aria-label="Riduci la dimensione del testo">A−</button>
+        <span id="a11yTextScale" aria-live="polite">100%</span>
+        <button type="button" id="a11yTextUp" aria-label="Aumenta la dimensione del testo">A+</button>
+      </div>
+    </div>
+    <div class="a11y-row"><label for="a11yHighContrast">Contrasto elevato<input id="a11yHighContrast" type="checkbox"></label></div>
+    <div class="a11y-row"><label for="a11yDarkMode">Modalità scura<input id="a11yDarkMode" type="checkbox"></label></div>
+    <div class="a11y-row"><label for="a11yReduceMotion">Riduci animazioni<input id="a11yReduceMotion" type="checkbox"></label></div>
+    <div class="a11y-row"><label for="a11yUnderlineLinks">Sottolinea i collegamenti<input id="a11yUnderlineLinks" type="checkbox"></label></div>
+    <div class="a11y-row"><label for="a11yFocusHighlight">Evidenzia il focus<input id="a11yFocusHighlight" type="checkbox"></label></div>
+    <button type="button" id="a11yReset" class="btn btn-secondary a11y-reset">Ripristina impostazioni predefinite</button>
+    <p class="a11y-kbd">Scorciatoia da tastiera: <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Maiusc</kbd> + <kbd>A</kbd>. Non si attiva mentre scrivi in un campo. Dettagli nella pagina <a href="/documenti-legali/pagine/accessibilita">Informazioni sull'accessibilità</a>.</p>
+  </div>
+
+  <div id="saveToast" class="save-toast" role="alert" hidden>      <svg class="toast-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span class="toast-text">Per salvare devi <strong>registrarti</strong> o accedere con un account.</span>
+      <button type="button" id="saveToastAction" class="toast-action">Registrati</button>
+      <button type="button" id="saveToastClose" class="toast-close" aria-label="Chiudi avviso">×</button>
+    </div>
+    <div id="appStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>© <span id="year"></span> Trasportu e Sardigna. Orari e percorsi dipendono dalla copertura e dall'aggiornamento dei feed degli operatori; il tempo reale è indicato solo con una previsione valida. Cartografia © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</span>
+      <div class="footer-links">
+        <a href="/documenti-legali/pagine/privacy">Privacy</a>
+        <a href="/documenti-legali/pagine/note-legali">Note legali</a>
+        <a href="/documenti-legali/pagine/termini">Condizioni d'uso</a>
+        <a href="/documenti-legali/pagine/accessibilita">Accessibilità</a>
+        <a href="/documenti-legali/pagine/cookie-e-tecnologie">Cookie</a>
+        <a href="#impostazioni" data-view-link="settings">Impostazioni</a>
+        <a href="#salvati" data-view-link="saved">Account e preferiti</a>
+        <a href="https://www.sardegnamobilita.it/" target="_blank" rel="noopener">Sardegna Mobilità</a>
+      </div>
+    </div>
+  </footer>
+
+  <nav class="nav-mobile" aria-label="Navigazione rapida">
+    <a class="mobile-item" href="#viaggia" data-view-link="journey" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9Z"/></svg>Viaggia</a>
+    <a class="mobile-item" href="#fermate" data-view-link="stops"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg>Fermate</a>
+    <a class="mobile-item" href="#linee" data-view-link="lines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19V5m14 14V5M5 8h14M5 16h14"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/></svg>Linee</a>
+    <a class="mobile-item" href="#salvati" data-view-link="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z"/></svg>Salvati</a>
+  </nav>
+
+  <!-- ======================= FINESTRA DI ACCESSO ======================= -->
+  <dialog id="authDialog" aria-labelledby="authTitle" aria-describedby="authDescription">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:14px">
+          <span class="brand-mark" aria-hidden="true"><img src="/images/mascot-256.png" alt="" width="46" height="46"></span>
+          <div>
+            <h2 id="authTitle">Bentornato.</h2>
+            <p id="authDescription"><span id="accountSub">Accedi per ritrovare i tuoi viaggi e le tue fermate salvate.</span></p>
+          </div>
+        </div>
+        <button class="modal-close" type="button" id="closeAuth" aria-label="Chiudi finestra di accesso">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <form id="accountForm" novalidate>
+          <div class="account-tabs" role="group" aria-label="Accedi o crea un account">
+            <button type="button" id="tabLogin" class="account-tab" aria-pressed="true">Accedi</button>
+            <button type="button" id="tabRegister" class="account-tab" aria-pressed="false">Registrati</button>
+          </div>
+          <div class="account-fields">
+            <div class="field"><label for="accountEmail">Indirizzo email</label><input id="accountEmail" type="email" autocomplete="email" inputmode="email" placeholder="nome@esempio.it" required aria-describedby="accountError"></div>
+            <div class="field">
+              <label for="accountPassword">Password</label>
+              <div class="password-wrap">
+                <input id="accountPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Almeno 6 caratteri" required aria-describedby="accountError">
+                <button type="button" id="passwordToggle" class="password-toggle" aria-label="Mostra la password" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg></button>
+              </div>
+            </div>
+            <div class="field" id="confirmField" hidden><label for="accountPasswordConfirm">Ripeti la password</label><input id="accountPasswordConfirm" type="password" autocomplete="new-password" minlength="6" placeholder="Ripeti la password" required aria-describedby="accountError"></div>
+            <div class="field terms-field" id="termsField" hidden>
+              <label class="terms-label" for="accountTerms"><input type="checkbox" id="accountTerms" name="accettazione_termini"> Ho letto e accetto le <a href="/documenti-legali/pagine/termini" target="_blank" rel="noopener">Condizioni d'uso</a>. Consulta l'<a href="/documenti-legali/pagine/privacy" target="_blank" rel="noopener">Informativa privacy</a> per sapere come vengono trattati i tuoi dati.</label>
+            </div>
+          </div>
+          <button type="submit" id="accountSubmit" class="btn btn-primary">Accedi</button>
+          <p id="accountError" class="field-error" role="alert"></p>
+          <p id="accountSuccess" class="account-success" role="status" hidden></p>
+          <p class="form-note">Per salvare fermate, linee e viaggi serve un account: i preferiti ti seguono su tutti i dispositivi. Dopo la registrazione potresti dover confermare l'indirizzo dal link nella email che ricevi.</p>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

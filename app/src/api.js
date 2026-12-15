@@ -1,0 +1,1219 @@
+// Trasportu e Sardigna — adattatore dati.
+// L'interfaccia (prototipo "Trasportu e Sardigna — app") è scritta contro un
+// contratto REST generico (/api/suggest, /api/journeys, /api/stops/...,
+// /api/lines/...). Questo modulo implementa lo stesso contratto chiamando
+// direttamente il backend reale:
+//   - RPC Supabase: search_stops, nearby_stops, stop_departures,
+//     trip_stop_times, search_itineraries, active_service_ids
+//   - REST Supabase: tabelle stops/routes/trips/shapes/trip_updates (RLS pubblico)
+//   - Edge Function ctm-cache: fermate, partenze e corse CTM in streaming
+// Nessun dato viene simulato: il tempo reale appare solo se trip_updates
+// contiene aggiornamenti recenti di una fonte GTFS-RT valida.
+
+import { SUPABASE_URL, REST_BASE, FUNCTIONS_BASE, ANON_KEY } from './config.js'
+
+const AUTH_BASE = `${SUPABASE_URL}/auth/v1`
+
+const AUTH_HEADERS = {
+  apikey: ANON_KEY,
+  Authorization: `Bearer ${ANON_KEY}`,
+}
+
+// ---------------------------------------------------------------------------
+// Trasporto HTTP comune: timeout esplicito ed errori leggibili.
+// ---------------------------------------------------------------------------
+
+async function fetchJson(url, options = {}, timeoutMs = 12000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const response = await fetch(url, {
+      ...options,
+      headers: { Accept: 'application/json', ...AUTH_HEADERS, ...(options.headers || {}) },
+      signal: controller.signal,
+    })
+    let data = null
+    try {
+      data = await response.json()
+    } catch {
+      throw new Error('Il servizio ha restituito una risposta non leggibile.')
+    }
+    if (!response.ok) {
+      const detail =
+        data?.error?.message ||
+        (typeof data?.error === 'string' ? data.error : null) ||
+        data?.error_description ||
+        data?.msg ||
+        data?.message ||
+        (typeof data?.detail === 'string' ? data.detail : null)
+      const error = new Error(detail || 'Servizio temporaneamente non disponibile.')
+      error.data = data
+      error.status = response.status
+      throw error
+    }
+    return data
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new Error('Il servizio non ha risposto in tempo. Riprova tra poco.')
+    }
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function rpc(name, params) {
+  return fetchJson(`${REST_BASE}/rpc/${name}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  })
+}
+
+async function restGet(path) {
+  return fetchJson(`${REST_BASE}${path}`)
+}
+
+async function edgeFunction(name, query = '') {
+  return fetchJson(`${FUNCTIONS_BASE}/${name}${query}`)
+}
+
+// ---------------------------------------------------------------------------
+// Orari GTFS: secondi dalla mezzanotte del giorno di servizio (possono
+// superare 86400 → "+1", mai troncati). Fuso orario di servizio: Europe/Rome.
+// ---------------------------------------------------------------------------
+
+function romeDateParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Rome',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  return Object.fromEntries(parts.map((part) => [part.type, part.value]))
+}
+
+export function localDateString(date = new Date()) {
+  const p = romeDateParts(date)
+  return `${p.year}-${p.month}-${p.day}`
+}
+
+export function localDateTimeValue(date = new Date()) {
+  const p = romeDateParts(date)
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
+}
+
+function secondsToClock(seconds) {
+  if (seconds == null || !Number.isFinite(Number(seconds))) return '—'
+  const s = ((Number(seconds) % 86400) + 86400) % 86400
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+// Istante (epoch ms) di un orario di servizio nel fuso Europe/Rome.
+function romeServiceEpoch(serviceDate, seconds) {
+  const noonUtc = Date.parse(`${serviceDate}T12:00:00Z`)
+  if (!Number.isFinite(noonUtc)) return null
+  const parts = romeDateParts(new Date(noonUtc))
+  const asUTC = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(parts.hour),
+    Number(parts.minute)
+  )
+  const offsetMinutes = Math.round((asUTC - noonUtc) / 60000)
+  return noonUtc - offsetMinutes * 60000 + (Number(seconds) - 43200) * 1000
+}
+
+function isoFromService(serviceDate, seconds) {
+  const epoch = romeServiceEpoch(serviceDate, seconds)
+  return epoch != null && Number.isFinite(epoch) ? new Date(epoch).toISOString() : null
+}
+
+function routeMode(routeType) {
+  if (routeType === 2) return 'train'
+  if (routeType === 3) return 'bus'
+  return 'other'
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function quotedList(values) {
+  return `(${values.map((v) => `"${encodeURIComponent(String(v))}"`).join(',')})`
+}
+
+// ---------------------------------------------------------------------------
+// Tempo reale (GTFS-RT): tabella trip_updates, aggiornamenti recenti.
+// Se la tabella è vuota resta tutto "programmato" (mai live simulato).
+// ---------------------------------------------------------------------------
+
+// Finestra di ricerca aggiornamenti: larga, così da rilevare anche i dati scaduti.
+const LIVE_WINDOW_MS = 6 * 3600 * 1000
+// Soglia di freschezza: oltre questo intervallo l'aggiornamento è considerato scaduto.
+const LIVE_FRESH_MS = 3 * 60 * 1000
+
+async function fetchLiveUpdates(gtfsTripIds) {
+  const map = new Map()
+  if (!gtfsTripIds.length) return map
+  try {
+    const since = new Date(Date.now() - LIVE_WINDOW_MS).toISOString()
+    const ids = gtfsTripIds.filter(Boolean).slice(0, 40)
+    const rows = await restGet(
+      `/trip_updates?select=gtfs_trip_id,delay_seconds,update_timestamp,acquired_at&acquired_at=gte.${since}&gtfs_trip_id=in.(${ids
+        .map((id) => `"${encodeURIComponent(String(id))}"`)
+        .join(',')})&order=acquired_at.desc&limit=100`
+    )
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (row.gtfs_trip_id && !map.has(row.gtfs_trip_id)) {
+        map.set(row.gtfs_trip_id, {
+          delay_seconds: Number.isFinite(Number(row.delay_seconds)) ? Number(row.delay_seconds) : 0,
+          acquired_at: row.update_timestamp || row.acquired_at || null,
+          updated_ms: Date.parse(row.update_timestamp || row.acquired_at || '') || 0,
+        })
+      }
+    }
+  } catch {
+    // nessun dato di tracciamento: si resta sugli orari programmati
+  }
+  return map
+}
+
+// ---------------------------------------------------------------------------
+// Fermate: database + CTM in un unico formato.
+// ---------------------------------------------------------------------------
+
+function dbStop(row, distanceMeters) {
+  const place = {
+    kind: 'stop',
+    label: row.name,
+    name: row.name,
+    subtitle: `${row.operator_name} · fermata nel database`,
+    feed_id: 'db',
+    stop_id: row.id,
+    gtfs_stop_id: row.gtfs_stop_id,
+    lat: row.latitude,
+    lon: row.longitude,
+    operator_name: row.operator_name,
+    external: false,
+  }
+  if (distanceMeters != null && Number.isFinite(Number(distanceMeters))) {
+    place.distance_km = Math.round((Number(distanceMeters) / 100) ) / 10
+  }
+  return place
+}
+
+function ctmStop(stop) {
+  return {
+    kind: 'stop',
+    label: stop.name,
+    name: stop.name,
+    subtitle: 'CTM Cagliari · orari in streaming',
+    feed_id: 'ctm',
+    stop_id: stop.gtfs_stop_id,
+    gtfs_stop_id: stop.gtfs_stop_id,
+    lat: stop.latitude,
+    lon: stop.longitude,
+    operator_name: 'CTM Cagliari',
+    external: true,
+  }
+}
+
+async function searchAllStops(term, limit) {
+  const results = await Promise.allSettled([
+    rpc('search_stops', { p_term: term, p_limit: limit }),
+    edgeFunction('ctm-cache', `?q=${encodeURIComponent(term)}&limit=${limit}`),
+  ])
+  const dbRows =
+    results[0].status === 'fulfilled' && Array.isArray(results[0].value) ? results[0].value : []
+  const ctmRows =
+    results[1].status === 'fulfilled' && Array.isArray(results[1].value?.stops)
+      ? results[1].value.stops
+      : []
+  return [...dbRows.map((row) => dbStop(row)), ...ctmRows.map(ctmStop)]
+}
+
+// ---------------------------------------------------------------------------
+// Geocodifica di luoghi e indirizzi (Nominatim/OpenStreetMap), limitata alla
+// Sardegna. Politica di utilizzo: massimo circa 1 richiesta al secondo e
+// cache per termine (il debounce dell'autocomplete fa il resto).
+// ---------------------------------------------------------------------------
+
+const geoCache = new Map()
+const GEO_TTL_MS = 10 * 60 * 1000
+// Coda "latest wins" verso Nominatim: la policy del servizio richiede max
+// 1 richiesta/secondo, quindi i termini digitati non accodano richieste
+// inutili: resta solo l'ultimo (quello che l'utente sta guardando).
+let geoQueued = null
+let geoBusy = false
+let geoLastCall = 0
+
+function fetchGeoTerm(term, key) {
+  const wait = Math.max(0, geoLastCall + 1100 - Date.now())
+  geoLastCall = Date.now() + wait
+  const run = async () => {
+    if (wait) await new Promise((r) => setTimeout(r, wait))
+    geoLastCall = Date.now()
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 5000)
+    try {
+      const url =
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5` +
+        `&addressdetails=0&accept-language=it&countrycodes=it` +
+        `&viewbox=7.95,41.65,10.55,38.65&bounded=1` +
+        `&q=${encodeURIComponent(term)}`
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      })
+      if (!response.ok) return []
+      const rows = await response.json()
+      const seen = new Set()
+      const places = (Array.isArray(rows) ? rows : [])
+        .map((row) => {
+          const displayName = String(row.display_name || '')
+          const parts = displayName.split(',').map((p) => p.trim()).filter(Boolean)
+          const label = (row.name && row.name.length > 1 && row.name !== displayName)
+            ? row.name
+            : (parts[0] || displayName)
+          const context = parts.slice(1, 3).join(', ')
+          const t = String(row.addresstype || row.type || '')
+          const kind =
+            t === 'house' || t === 'road' ? 'Indirizzo' :
+            ['suburb', 'neighbourhood', 'quarter', 'village', 'town', 'city', 'municipality'].includes(t) ? 'Località' :
+            'Luogo'
+          return {
+            kind: 'place',
+            label,
+            subtitle: `${kind} · ${context || 'Sardegna'}`,
+            lat: Number(row.lat),
+            lon: Number(row.lon),
+            source: 'openstreetmap',
+          }
+        })
+        .filter((place) => place.label && Number.isFinite(place.lat) && Number.isFinite(place.lon))
+        .filter((place) => {
+          const dedupeKey = `${place.label}·${place.subtitle}`
+          if (seen.has(dedupeKey)) return false
+          seen.add(dedupeKey)
+          return true
+        })
+      geoCache.set(key, { at: Date.now(), places })
+      return places
+    } catch {
+      return []
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  return run()
+}
+
+async function geocodePlaces(term) {
+  const key = term.trim().toLowerCase()
+  if (key.length < 3) return []
+  const cached = geoCache.get(key)
+  if (cached && Date.now() - cached.at < GEO_TTL_MS) return cached.places
+  return new Promise((resolve) => {
+    // soppianta la richiesta precedente ancora in attesa: risolve con lista vuota
+    if (geoQueued) geoQueued.resolve([])
+    geoQueued = { term, key, resolve }
+    ;(async () => {
+      if (geoBusy) return
+      geoBusy = true
+      try {
+        while (geoQueued) {
+          const job = geoQueued
+          geoQueued = null
+          const places = await fetchGeoTerm(job.term, job.key)
+          job.resolve(places)
+        }
+      } finally {
+        geoBusy = false
+      }
+    })()
+  })
+}
+
+// /api/suggest — suggerimenti per il pianificatore. Fermate e luoghi sono
+// esportati separatamente così l'interfaccia può mostrare subito le fermate
+// e aggiungere gli indirizzi appena la geocodifica risponde.
+export async function suggestStops(q, limit = 8) {
+  return searchAllStops(q, Math.min(limit, 30))
+}
+
+export async function suggestPlaces(q, limit = 4) {
+  const places = await geocodePlaces(q).catch(() => [])
+  return (Array.isArray(places) ? places : []).slice(0, limit)
+}
+
+export async function suggest(q, limit = 8) {
+  const [stops, places] = await Promise.all([
+    suggestStops(q, limit),
+    suggestPlaces(q, Math.min(limit, 4)),
+  ])
+  return [...stops, ...places]
+}
+
+// /api/stops/search — ricerca fermate nella sezione Fermate.
+export async function searchStops(q, limit = 14) {
+  return searchAllStops(q, Math.min(limit, 30))
+}
+
+// /api/stops/nearby — fermate vicine per GPS (solo database: le fermate CTM
+// non hanno coordinate nel DB e restano raggiungibili tramite la ricerca).
+export async function nearbyStops(lat, lon, radiusKm = 2, limit = 20) {
+  const rows = await rpc('nearby_stops', {
+    p_latitude: lat,
+    p_longitude: lon,
+    p_radius_m: Math.max(100, Math.round(radiusKm * 1000)),
+    p_limit: Math.min(limit, 100),
+  })
+  return (Array.isArray(rows) ? rows : []).map((row) => dbStop(row, row.distance_meters))
+}
+
+// ---------------------------------------------------------------------------
+
+// Fermate della rete in un riquadro geografico (mappa della rete, RPC
+// stops_in_bbox). Le fermate CTM non hanno coordinate nel DB e restano fuori.
+export async function stopsInBbox(minLat, minLon, maxLat, maxLon, limit = 300) {
+  const rows = await rpc('stops_in_bbox', {
+    p_min_lat: minLat,
+    p_min_lon: minLon,
+    p_max_lat: maxLat,
+    p_max_lon: maxLon,
+    p_limit: limit,
+  })
+  return (Array.isArray(rows) ? rows : []).map((row) => ({
+    kind: 'stop',
+    label: row.name,
+    name: row.name,
+    subtitle: `${row.operator_code ? String(row.operator_code).toUpperCase() : 'Operatore'} · fermata nel database`,
+    feed_id: 'db',
+    stop_id: row.id,
+    gtfs_stop_id: row.gtfs_stop_id,
+    lat: row.latitude,
+    lon: row.longitude,
+    external: false,
+  }))
+}
+
+// Statistiche generali della rete (RPC overview_stats).
+export async function overviewStats() {
+  return rpc('overview_stats', {})
+}
+
+// Stato dei feed GTFS importati (sezione Avvisi). Tabelle pubbliche in lettura.
+export async function feedsOverview() {
+  const [feeds, operators] = await Promise.all([
+    restGet(
+      '/feeds?select=id,feed_type,feed_version,valid_from,valid_until,last_imported_at,status,last_error,operator:operators(name,code)&order=created_at'
+    ),
+    restGet('/operators?select=id,code,name&order=name'),
+  ])
+  return {
+    feeds: Array.isArray(feeds) ? feeds : [],
+    operators: Array.isArray(operators) ? operators : [],
+  }
+}
+
+// Avvisi di servizio (tabella service_alerts, popolata dai feed GTFS-RT
+// quando disponibili). Nessun avviso viene mai simulato.
+export async function serviceAlerts() {
+  const rows = await restGet(
+    '/service_alerts?select=id,external_id,header_text,description_text,severity,active_from,active_until,acquired_at,operator:operators(name)&order=acquired_at.desc&limit=30'
+  )
+  return Array.isArray(rows) ? rows : []
+}
+
+// ---------------------------------------------------------------------------
+// Tabellone partenze (/api/stops/{feed}/{stop}/departures).
+// ---------------------------------------------------------------------------
+
+export async function stopDepartures(stop, at = localDateTimeValue()) {
+  const serviceDate = at.slice(0, 10)
+  const fromSeconds = Number(at.slice(11, 13)) * 3600 + Number(at.slice(14, 16)) * 60
+
+  let rows
+  if (stop.feed_id === 'ctm') {
+    const data = await edgeFunction(
+      'ctm-cache',
+      `?stop=${encodeURIComponent(stop.stop_id)}&date=${serviceDate}&after=${fromSeconds}&limit=30`
+    )
+    rows = Array.isArray(data?.departures) ? data.departures : []
+  } else {
+    const data = await rpc('stop_departures', {
+      p_stop_id: stop.stop_id,
+      p_service_date: serviceDate,
+      p_from_seconds: fromSeconds,
+      p_limit: 30,
+    })
+    rows = Array.isArray(data) ? data : []
+  }
+
+  const liveMap = await fetchLiveUpdates(rows.map((row) => row.gtfs_trip_id).filter(Boolean))
+
+  const departures = rows.map((row) => {
+    const live = liveMap.get(row.gtfs_trip_id) || null
+    const fresh = live && (Date.now() - (live.updated_ms || 0)) <= LIVE_FRESH_MS
+    const scheduled = Number(row.departure_seconds) || 0
+    const effective = live ? scheduled + live.delay_seconds : scheduled
+    const afterMidnight = row.is_after_midnight || scheduled >= 86400
+    return {
+      line: row.route_short_name || row.route_long_name || 'Linea',
+      headsign: row.headsign || row.route_long_name || null,
+      agency: row.operator_name || 'Operatore',
+      mode: routeMode(row.route_type),
+      time: `${secondsToClock(scheduled)}${afterMidnight ? ' +1' : ''}`,
+      departure: isoFromService(serviceDate, scheduled),
+      expected_at: fresh ? isoFromService(serviceDate, effective) : null,
+      realtime: !!fresh,
+      stale_realtime: !fresh && !!live,
+      realtime_updated_at: live?.acquired_at || null,
+      cancelled: false,
+      trip_id: stop.feed_id === 'ctm' ? row.gtfs_trip_id : row.trip_id,
+      gtfs_trip_id: row.gtfs_trip_id || null,
+      feed_id: stop.feed_id,
+    }
+  })
+
+  return {
+    departures,
+    realtime: { available: departures.some((dep) => dep.realtime) },
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Percorso di una corsa (/api/trips/{feed}/{trip}/stops).
+// Per il database accetta sia l'uuid interno sia il gtfs_trip_id.
+// ---------------------------------------------------------------------------
+
+const tripIdCache = new Map()
+
+async function resolveTripUuid(gtfsTripId) {
+  if (UUID_RE.test(String(gtfsTripId))) return gtfsTripId
+  if (tripIdCache.has(gtfsTripId)) return tripIdCache.get(gtfsTripId)
+  const rows = await restGet(
+    `/trips?select=id&gtfs_trip_id=eq.${encodeURIComponent(gtfsTripId)}&limit=1`
+  )
+  const uuid = Array.isArray(rows) && rows[0]?.id ? rows[0].id : null
+  tripIdCache.set(gtfsTripId, uuid)
+  return uuid
+}
+
+export async function tripStops(feedId, tripId) {
+  if (feedId === 'ctm') {
+    const data = await edgeFunction('ctm-cache', `?trip=${encodeURIComponent(tripId)}`)
+    const stops = (Array.isArray(data?.stops) ? data.stops : []).map((stop) => ({
+      stop_id: stop.gtfs_stop_id,
+      name: stop.stop_name,
+      lat: stop.latitude,
+      lon: stop.longitude,
+      departure: secondsToClock(stop.departure_seconds),
+      arrival: secondsToClock(stop.arrival_seconds),
+    }))
+    return { stops }
+  }
+  const uuid = await resolveTripUuid(tripId)
+  if (!uuid) return { stops: [] }
+  const rows = await rpc('trip_stop_times', { p_trip_id: uuid })
+  const stops = (Array.isArray(rows) ? rows : []).map((stop) => ({
+    stop_id: stop.stop_id,
+    name: stop.stop_name,
+    lat: stop.latitude,
+    lon: stop.longitude,
+    departure: secondsToClock(stop.departure_seconds),
+    arrival: secondsToClock(stop.arrival_seconds),
+  }))
+  return { stops }
+}
+
+// Geometria della corsa (shapes.txt) quando il feed la fornisce.
+// Usata per disegnare il tracciato sulla mappa del viaggio selezionato.
+export async function legShape(feedId, tripId) {
+  if (feedId === 'ctm') return null
+  try {
+    const rows = await restGet(
+      `/trips?select=shape_id,operator_id&gtfs_trip_id=eq.${encodeURIComponent(tripId)}&limit=1`
+    )
+    const trip = Array.isArray(rows) && rows[0] ? rows[0] : null
+    if (!trip?.shape_id) return null
+    const points = await restGet(
+      `/shapes?operator_id=eq.${trip.operator_id}&gtfs_shape_id=eq.${encodeURIComponent(
+        trip.shape_id
+      )}&order=pt_sequence&select=latitude,longitude&limit=2000`
+    )
+    if (!Array.isArray(points) || points.length < 2) return null
+    return points.map((p) => [p.latitude, p.longitude])
+  } catch {
+    return null
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Pianificatore (/api/journeys): RPC search_itineraries (diretti + 1 cambio,
+// cluster di fermate entro 2 km a piedi).
+// ---------------------------------------------------------------------------
+
+// Risolve il punto richiesto (fermata selezionata, posizione GPS o luogo
+// geocodificato) nella fermata di partenza/arrivo per il motore di ricerca.
+// Restituisce { stop, walkFrom } dove walkFrom descrive il tratto a piedi
+// dal punto indicato alla fermata risolta (se il punto non è una fermata).
+async function resolvePointForRouting(point, role) {
+  if (point?.feed_id === 'ctm' || point?.external) {
+    throw new Error(
+      'Le fermate CTM non sono ancora incluse nel calcolo del percorso. Scegli una fermata di ARST, ATP, ASPO, Trenitalia o delle linee contributate.'
+    )
+  }
+  if (point?.stop_id) return { stop: point, walkFrom: null }
+
+  // Risolve un punto con coordinate nella fermata più vicina (entro 1,5 km)
+  // restituendo anche il tratto a piedi dal punto indicato.
+  const resolveNearby = async (lat, lon, label) => {
+    const rows = await rpc('nearby_stops', {
+      p_latitude: lat,
+      p_longitude: lon,
+      p_radius_m: 1500,
+      p_limit: 1,
+    })
+    if (Array.isArray(rows) && rows[0]) {
+      const stop = dbStop(rows[0])
+      // conserva l'etichetta scelta dall'utente (es. "La mia posizione")
+      const resolved = { ...stop, label: label || stop.label }
+      return {
+        stop: resolved,
+        walkFrom: {
+          label: label || 'Posizione indicata',
+          lat,
+          lon,
+          stop: resolved,
+          meters: Number(rows[0].distance_meters) || 0,
+        },
+      }
+    }
+    throw new Error(
+      `Nessuna fermata trovata entro 1,5 km dalla ${role}. Spostati su una località più vicina a una fermata.`
+    )
+  }
+
+  if (point?.lat != null && point?.lon != null) {
+    return resolveNearby(point.lat, point.lon, point.label)
+  }
+
+  // Testo libero: la selezione di un suggerimento non è obbligatoria. Il testo
+  // digitato viene risolto con le stesse ricerche dell'autocomplete (fermate e
+  // geocodifica già in cache/coda); un risultato ambiguo non viene mai scelto
+  // in silenzio.
+  const freeText = typeof point?.text === 'string' ? point.text.trim() : ''
+  if (freeText.length >= 2) {
+    const [rawStops, rawPlaces] = await Promise.all([
+      searchAllStops(freeText, 5).catch(() => []),
+      geocodePlaces(freeText).catch(() => []),
+    ])
+    const stops = Array.isArray(rawStops) ? rawStops : []
+    let places = Array.isArray(rawPlaces) ? rawPlaces : []
+    // La coda "latest wins" può aver soppiantato la nostra richiesta di
+    // geocodifica (es. stesso termine digitato nell'autocomplete): un secondo
+    // tentativo, uno solo, dopo il rate di Nominatim usa la cache se calda o
+    // riaccoda il termine. Mai più di 2 tentativi in totale.
+    if (!stops.length && !places.length) {
+      await new Promise((resolve) => setTimeout(resolve, 1600))
+      places = await geocodePlaces(freeText).catch(() => [])
+      if (!Array.isArray(places)) places = []
+    }
+    // Le fermate CTM non sono calcolabili: restano fuori dai candidati.
+    const isRoutable = (item) => item?.feed_id !== 'ctm' && !item?.external
+    const routable = [...stops, ...places].filter(isRoutable)
+    const ctmOnly = [...stops, ...places].filter((item) => item && !isRoutable(item))
+    const candidates = routable
+    if (!candidates.length && ctmOnly.length) {
+      throw new Error(
+        'Le fermate CTM non sono ancora incluse nel calcolo del percorso. Scegli una fermata di ARST, ATP, ASPO, Trenitalia o delle linee contributate.'
+      )
+    }
+    if (candidates.length === 1) {
+      const candidate = candidates[0]
+      if (candidate?.stop_id) return { stop: candidate, walkFrom: null }
+      if (candidate?.lat != null && candidate?.lon != null) {
+        return resolveNearby(candidate.lat, candidate.lon, point.label || candidate.label)
+      }
+      throw new Error(
+        `Non ho trovato «${freeText}». Prova a scrivere un indirizzo più completo o scegli un suggerimento.`
+      )
+    }
+    if (candidates.length > 1) {
+      const labels = candidates
+        .slice(0, 3)
+        .map((candidate) => candidate?.label || candidate?.subtitle || candidate?.name || '')
+        .filter(Boolean)
+      const detail = labels.length ? `: ${labels.join(', ')}` : ''
+      throw new Error(
+        `Più luoghi corrispondono a «${freeText}»${detail}. Scegline uno dall'elenco dei suggerimenti.`
+      )
+    }
+    throw new Error(
+      `Non ho trovato «${freeText}». Prova a scrivere un indirizzo più completo o scegli un suggerimento.`
+    )
+  }
+
+  throw new Error(
+    `Scrivi la ${role} o scegli un risultato dall'elenco dei suggerimenti.`
+  )
+}
+
+// Velocità di camminata ~4,9 km/h: stima prudenziale del tempo a piedi.
+const WALK_MPS = 1.35
+const walkMinutes = (meters) => Math.max(1, Math.round((meters || 0) / 60 / WALK_MPS))
+
+function shiftIso(iso, minutes) {
+  const epoch = Date.parse(iso)
+  if (!Number.isFinite(epoch)) return null
+  return new Date(epoch + minutes * 60000).toISOString()
+}
+
+function walkShape(points) {
+  const shape = []
+  for (const point of points) {
+    if (point && Number.isFinite(point[0]) && Number.isFinite(point[1])) {
+      const last = shape[shape.length - 1]
+      if (!last || last[0] !== point[0] || last[1] !== point[1]) shape.push(point)
+    }
+  }
+  return shape.length > 1 ? shape : null
+}
+
+async function enrichLegCoordinates(itineraries, serviceDate) {
+  const ids = new Set()
+  for (const it of itineraries) {
+    for (const leg of it.legs || []) {
+      if (leg.start_stop_id) ids.add(leg.start_stop_id)
+      if (leg.end_stop_id) ids.add(leg.end_stop_id)
+    }
+  }
+  if (!ids.size) return
+  const list = [...ids].slice(0, 120)
+  const rows = await restGet(
+    `/stops?id=in.(${list.join(',')})&select=id,latitude,longitude&limit=200`
+  )
+  const coords = new Map((Array.isArray(rows) ? rows : []).map((row) => [row.id, row]))
+  for (const it of itineraries) {
+    for (const leg of it.legs || []) {
+      const from = coords.get(leg.start_stop_id)
+      const to = coords.get(leg.end_stop_id)
+      if (from) {
+        leg.from_lat = from.latitude
+        leg.from_lon = from.longitude
+      }
+      if (to) {
+        leg.to_lat = to.latitude
+        leg.to_lon = to.longitude
+      }
+    }
+  }
+}
+
+export async function searchJourneys({ origin, destination, datetime, modes, max_transfers }) {
+  const originResolved = await resolvePointForRouting(origin, 'partenza')
+  const destinationResolved = await resolvePointForRouting(destination, 'destinazione')
+  const originStop = originResolved.stop
+  const destinationStop = destinationResolved.stop
+
+  const when = String(datetime || localDateTimeValue())
+  const serviceDate = when.slice(0, 10)
+  const hours = Number(when.slice(11, 13))
+  const minutes = Number(when.slice(14, 16))
+  const departAfterSeconds =
+    (Number.isFinite(hours) ? hours : 0) * 3600 + (Number.isFinite(minutes) ? minutes : 0) * 60
+
+  const data = await rpc('search_itineraries', {
+    p_origin_stop_id: originStop.stop_id,
+    p_destination_stop_id: destinationStop.stop_id,
+    p_service_date: serviceDate,
+    p_depart_after_seconds: departAfterSeconds,
+    p_limit: 30,
+  })
+
+  const allowed = new Set(Array.isArray(modes) && modes.length ? modes : ['bus', 'train', 'other'])
+
+  let itineraries = (data?.itineraries || []).map((it) => ({
+    transfers: it.type === 'one_transfer' ? 1 : 0,
+    departure: isoFromService(serviceDate, it.depart_seconds),
+    arrival: isoFromService(serviceDate, it.arrive_seconds),
+    duration_minutes: Math.max(1, Math.round((it.duration_seconds || 0) / 60)),
+    origin_walk_meters: it.origin_walk_meters || 0,
+    dest_walk_meters: it.dest_walk_meters || 0,
+    transfer_wait_seconds: it.transfer_wait_seconds || null,
+    legs: (it.legs || []).map((leg) => ({
+      mode: routeMode(leg.route_type),
+      line: leg.route_short_name || leg.route_long_name || '',
+      agency: leg.operator_name || 'Operatore',
+      headsign: leg.headsign || null,
+      from: leg.from_stop_name,
+      to: leg.to_stop_name,
+      departure: isoFromService(serviceDate, leg.from_seconds),
+      arrival: isoFromService(serviceDate, leg.to_seconds),
+      feed_id: 'db',
+      trip_id: leg.gtfs_trip_id,
+      start_stop_id: leg.from_stop_id,
+      end_stop_id: leg.to_stop_id,
+    })),
+  }))
+
+  // Filtri lato client: mezzi selezionati e numero massimo di cambi.
+  itineraries = itineraries.filter((it) => {
+    if (Number(max_transfers) === 0 && it.transfers > 0) return false
+    const transit = it.legs.filter((leg) => leg.mode !== 'walk')
+    if (!transit.length) return false
+    return transit.every((leg) => allowed.has(leg.mode))
+  })
+
+  try {
+    await enrichLegCoordinates(itineraries, serviceDate)
+  } catch {
+    // senza coordinate la mappa mostra comunque pin e descrizione testuale
+  }
+
+  // Tratti a piedi: posizione/luogo -> fermata di salita, fermata di discesa ->
+  // posizione/luogo. Le coincidenze avvengono alla stessa fermata (attesa).
+  for (const it of itineraries) {
+    const transit = it.legs.filter((leg) => leg.mode !== 'walk')
+    const first = transit[0]
+    const last = transit[transit.length - 1]
+    if (!first || !last) continue
+
+    const preMeters = (originResolved.walkFrom?.meters || 0) + (it.origin_walk_meters || 0)
+    if (preMeters > 40) {
+      const shape = walkShape([
+        originResolved.walkFrom ? [originResolved.walkFrom.lat, originResolved.walkFrom.lon] : null,
+        originResolved.walkFrom ? [originResolved.walkFrom.stop.lat, originResolved.walkFrom.stop.lon] : null,
+        first.from_lat != null ? [first.from_lat, first.from_lon] : null,
+      ])
+      const minutes = walkMinutes(preMeters)
+      const leg = {
+        mode: 'walk',
+        line: '',
+        agency: 'A piedi',
+        from: originResolved.walkFrom ? originResolved.walkFrom.label : originStop.label,
+        to: first.from || 'fermata di salita',
+        departure: shiftIso(first.departure, -minutes),
+        arrival: first.departure,
+        feed_id: null,
+        trip_id: null,
+        walk_meters: Math.round(preMeters),
+        shape,
+      }
+      it.legs = [leg, ...it.legs]
+    }
+
+    const postMeters = (destinationResolved.walkFrom?.meters || 0) + (it.dest_walk_meters || 0)
+    if (postMeters > 40) {
+      const shape = walkShape([
+        last.to_lat != null ? [last.to_lat, last.to_lon] : null,
+        destinationResolved.walkFrom ? [destinationResolved.walkFrom.stop.lat, destinationResolved.walkFrom.stop.lon] : null,
+        destinationResolved.walkFrom ? [destinationResolved.walkFrom.lat, destinationResolved.walkFrom.lon] : null,
+      ])
+      const minutes = walkMinutes(postMeters)
+      const leg = {
+        mode: 'walk',
+        line: '',
+        agency: 'A piedi',
+        from: last.to || 'fermata di discesa',
+        to: destinationResolved.walkFrom
+          ? destinationResolved.walkFrom.label
+          : destinationStop.label,
+        departure: last.arrival,
+        arrival: shiftIso(last.arrival, minutes),
+        feed_id: null,
+        trip_id: null,
+        walk_meters: Math.round(postMeters),
+        shape,
+      }
+      it.legs = [...it.legs, leg]
+    }
+
+    it.transit_legs = transit.length
+    const startIso = it.legs[0]?.departure
+    const endIso = it.legs[it.legs.length - 1]?.arrival
+    if (startIso && endIso) {
+      const totalMinutes = Math.max(1, Math.round((Date.parse(endIso) - Date.parse(startIso)) / 60000))
+      if (totalMinutes > it.duration_minutes) it.duration_minutes = totalMinutes
+    }
+  }
+
+  // Tempo reale sulla prima corsa di ogni percorso (se trip_updates la copre):
+  // abilita badge "Live" e orario stimato nel pianificatore.
+  try {
+    const firstTrips = itineraries
+      .map((it) => it.legs.find((leg) => leg.mode !== 'walk'))
+      .filter(Boolean)
+    const liveMap = await fetchLiveUpdates(firstTrips.map((leg) => leg.trip_id))
+    itineraries.forEach((it) => {
+      const first = it.legs.find((leg) => leg.mode !== 'walk')
+      if (!first) return
+      const live = liveMap.get(first.trip_id)
+      if (live) {
+        const fresh = (Date.now() - (live.updated_ms || 0)) <= LIVE_FRESH_MS
+        first.realtime = fresh
+        first.stale_realtime = !fresh && !!live
+        if (fresh) {
+          first.expected_departure = live.delay_seconds
+            ? shiftIso(first.departure, Math.round(live.delay_seconds / 60))
+            : first.departure
+          first.expected_at = first.expected_departure
+        }
+        it.realtime = { available: !!live && fresh }
+      } else {
+        it.realtime = { available: false }
+      }
+    })
+  } catch {
+    // senza dati di tracciamento restano gli orari programmati
+  }
+
+  return {
+    itineraries,
+    message: `${itineraries.length} percorsi trovati · ${origin?.label || 'partenza'} → ${
+      destination?.label || 'destinazione'
+    }`,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Linee (/api/lines/search, /api/lines/{feed}/{route}).
+// Solo database: le linee CTM non sono nel DB (orari in streaming).
+// ---------------------------------------------------------------------------
+
+export async function searchLines(q, limit = 30) {
+  const term = String(q || '').trim()
+  if (!term) return { lines: [] }
+  const filter = `or=${encodeURIComponent(
+    `(short_name.ilike.*${term}*,long_name.ilike.*${term}*)`
+  )}`
+  const rows = await restGet(
+    `/routes?select=id,gtfs_route_id,short_name,long_name,route_type,operator_id,operators(code,name)&${filter}&order=short_name.asc.nullslast,long_name.asc.nullslast&limit=${Math.min(
+      limit,
+      50
+    )}`
+  )
+  const lines = (Array.isArray(rows) ? rows : []).map((row) => ({
+    feed_id: 'db',
+    route_id: row.id,
+    gtfs_route_id: row.gtfs_route_id,
+    mode: routeMode(row.route_type),
+    short_name: row.short_name,
+    long_name: row.long_name,
+    agency: row.operators?.name || 'Operatore',
+    operator_id: row.operator_id,
+  }))
+  return { lines }
+}
+
+export async function lineDetail(line) {
+  // Prova oggi e, se non ci sono corse attive, anche domani: alcune linee
+  // non hanno servizio tutti i giorni.
+  const serviceDates = [localDateString(), localDateString(new Date(Date.now() + 86400000))]
+
+  for (const serviceDate of serviceDates) {
+    // Servizi attivi per l'operatore della linea.
+    let serviceIds = []
+    try {
+      const services = await rpc('active_service_ids', { p_date: serviceDate })
+      serviceIds = (Array.isArray(services) ? services : [])
+        .filter((row) => row.operator_id === line.operator_id)
+        .map((row) => row.gtfs_service_id)
+        .slice(0, 40)
+    } catch {
+      serviceIds = []
+    }
+
+    let trips = []
+    if (serviceIds.length) {
+      const rows = await restGet(
+        `/trips?select=id,gtfs_trip_id,gtfs_service_id,direction_id,headsign,shape_id,operator_id&route_id=eq.${
+          line.route_id
+        }&gtfs_service_id=in.${quotedList(serviceIds)}&limit=400`
+      )
+      trips = Array.isArray(rows) ? rows : []
+    }
+    if (!trips.length) continue
+
+    // Raggruppa per direzione; per ogni direzione usa come riferimento la
+    // corsa con più fermate tra le prime candidate (max 3 richieste).
+    const groups = new Map()
+    for (const trip of trips) {
+      const key = trip.direction_id == null ? 'x' : String(trip.direction_id)
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key).push(trip)
+    }
+
+    const directions = []
+    for (const [, group] of groups) {
+      let best = null
+      let bestStops = []
+      for (const trip of group.slice(0, 3)) {
+        let stops = []
+        try {
+          const data = await rpc('trip_stop_times', { p_trip_id: trip.id })
+          stops = (Array.isArray(data) ? data : []).map((stop) => ({
+            name: stop.stop_name,
+            lat: stop.latitude,
+            lon: stop.longitude,
+            departure: secondsToClock(stop.departure_seconds),
+            arrival: secondsToClock(stop.arrival_seconds),
+          }))
+        } catch {
+          stops = []
+        }
+        if (stops.length > bestStops.length) {
+          best = trip
+          bestStops = stops
+        }
+        if (bestStops.length >= 2 && (trip.headsign || bestStops.length > 30)) break
+      }
+      if (!best) continue
+      let shape = null
+      if (best.shape_id) {
+        try {
+          const points = await restGet(
+            `/shapes?operator_id=eq.${best.operator_id}&gtfs_shape_id=eq.${encodeURIComponent(
+              best.shape_id
+            )}&order=pt_sequence&select=latitude,longitude&limit=2000`
+          )
+          if (Array.isArray(points) && points.length > 1) {
+            shape = points.map((p) => [p.latitude, p.longitude])
+          }
+        } catch {
+          shape = null
+        }
+      }
+      const headsign =
+        best.headsign ||
+        bestStops[bestStops.length - 1]?.name ||
+        line.long_name ||
+        `Direzione ${directions.length + 1}`
+      directions.push({ headsign, stops: bestStops, shape })
+    }
+
+    if (directions.length) {
+      return {
+        line: {
+          short_name: line.short_name,
+          long_name: line.long_name,
+          agency: line.agency,
+        },
+        directions,
+        service_date: serviceDate,
+      }
+    }
+  }
+
+  return {
+    line: {
+      short_name: line.short_name,
+      long_name: line.long_name,
+      agency: line.agency,
+    },
+    directions: [],
+    service_date: serviceDates[0],
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Account (Supabase Auth, email + password) e preferiti sincronizzati
+// (tabella user_favorites, RLS: ogni utente vede solo i propri).
+// Senza account i preferiti restano su questo dispositivo (localStorage).
+// ---------------------------------------------------------------------------
+
+const SESSION_KEY = 'tes:session'
+
+export function storedSession() {
+  try {
+    const session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null')
+    return session && session.access_token ? session : null
+  } catch {
+    return null
+  }
+}
+
+export function storeSession(session) {
+  if (!session?.access_token) return
+  localStorage.setItem(
+    SESSION_KEY,
+    JSON.stringify({
+      access_token: session.access_token,
+      refresh_token: session.refresh_token || null,
+      user: session.user || null,
+      expires_at: session.expires_at || null,
+    })
+  )
+}
+
+export function clearSession() {
+  localStorage.removeItem(SESSION_KEY)
+}
+
+async function authFetch(url, options = {}, timeoutMs = 12000) {
+  const session = storedSession()
+  if (!session) throw new Error('Non sei connesso: accedi per usare i preferiti sincronizzati.')
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        apikey: ANON_KEY,
+        Authorization: `Bearer ${session.access_token}`,
+        ...(options.headers || {}),
+      },
+      signal: controller.signal,
+    })
+    // token scaduto: prova il refresh una sola volta, poi riprova
+    if (response.status === 401 && session.refresh_token) {
+      const refreshed = await refreshSession()
+      if (refreshed) {
+        return authFetch(url, options, timeoutMs)
+      }
+    }
+    let data = null
+    try {
+      data = await response.json()
+    } catch {
+      data = null
+    }
+    if (!response.ok) {
+      throw new Error(data?.msg || data?.error_description || data?.message || 'Non è stato possibile completare l’operazione.')
+    }
+    return data
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function refreshSession() {
+  const session = storedSession()
+  if (!session?.refresh_token) {
+    clearSession()
+    return null
+  }
+  try {
+    const response = await fetch(`${AUTH_BASE}/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
+      body: JSON.stringify({ refresh_token: session.refresh_token }),
+    })
+    const data = await response.json()
+    if (!response.ok || !data?.access_token) throw new Error('sessione scaduta')
+    storeSession(data)
+    return data
+  } catch {
+    clearSession()
+    return null
+  }
+}
+
+const AUTH_ERRORS = {
+  invalid_credentials: 'Email o password non corretti.',
+  user_not_found: 'Email o password non corretti.',
+  email_exists: 'Esiste già un account con questa email.',
+  user_already_exists: 'Esiste già un account con questa email.',
+  weak_password: 'La password è troppo debole: usa almeno 6 caratteri.',
+  email_not_confirmed: 'Conferma l’account dal link ricevuto via email prima di accedere.',
+  over_request_rate_limit: 'Troppe richieste: attendi qualche secondo e riprova.',
+  same_password: 'La nuova password deve essere diversa dalla precedente.',
+}
+
+function friendlyAuthError(error, data) {
+  const code = data?.error_code || data?.error || data?.msg
+  for (const [key, message] of Object.entries(AUTH_ERRORS)) {
+    if (String(code).includes(key)) return message
+  }
+  return error?.message || 'Operazione non riuscita.'
+}
+
+export async function signUp(email, password) {
+  let response
+  try {
+    response = await fetchJson(`${AUTH_BASE}/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: String(email).trim(), password }),
+    })
+  } catch (error) {
+    throw new Error(friendlyAuthError(error, error?.data))
+  }
+  // se la conferma email è attiva non arriva una sessione: l'utente deve
+  // confermare dalla email prima di accedere.
+  if (response?.access_token) storeSession(response)
+  return response
+}
+
+export async function signInWithPassword(email, password) {
+  let data
+  try {
+    data = await fetchJson(`${AUTH_BASE}/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: String(email).trim(), password }),
+    })
+  } catch (error) {
+    throw new Error(friendlyAuthError(error, error?.data))
+  }
+  if (!data?.access_token) throw new Error('Accesso non riuscito.')
+  storeSession(data)
+  return data
+}
+
+export async function signOut() {
+  try {
+    await authFetch(`${AUTH_BASE}/logout`, { method: 'POST' })
+  } catch {
+    // la sessione locale viene comunque rimossa
+  }
+  clearSession()
+}
+
+// --- preferiti lato server ---------------------------------------------
+// mapping tipo locale -> tipo user_favorites ('stop' | 'route' | 'itinerary')
+
+const FAVORITE_TYPE = { stop: 'stop', line: 'route', journey: 'itinerary' }
+
+export function favoriteRowFor(item) {
+  const favoriteType = FAVORITE_TYPE[item.type]
+  if (!favoriteType) return null
+  let targetId = null
+  if (item.type === 'stop' && item.stop?.feed_id === 'db') targetId = item.stop.stop_id
+  if (item.type === 'line') targetId = item.line?.route_id || null
+  return {
+    favorite_type: favoriteType,
+    target_id: targetId,
+    label: item.label || '',
+    payload: { item },
+  }
+}
+
+export async function listFavoritesServer() {
+  const rows = await authFetch(`${REST_BASE}/user_favorites?select=*&order=created_at.asc`)
+  return Array.isArray(rows) ? rows : []
+}
+
+export async function insertFavoriteServer(item) {
+  const row = favoriteRowFor(item)
+  if (!row) return null
+  return authFetch(`${REST_BASE}/user_favorites`, {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(row),
+  })
+}
+
+export async function deleteFavoriteServer(rowId) {
+  return authFetch(`${REST_BASE}/user_favorites?id=eq.${encodeURIComponent(rowId)}`, {
+    method: 'DELETE',
+  })
+}

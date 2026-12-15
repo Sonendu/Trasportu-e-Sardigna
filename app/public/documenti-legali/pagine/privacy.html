@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informativa privacy — Trasportu e Sardigna</title>
+<meta name="description" content="Informativa ai sensi degli artt. 13 e 14 del Regolamento (UE) 2016/679 (GDPR) sul trattamento dei dati personali nel servizio Trasportu e Sardigna.">
+<link rel="stylesheet" href="stili-legali.css">
+</head>
+<body>
+<a class="skip" href="#contenuto">Vai al contenuto principale</a>
+<header>
+  <p><a href="/">Trasportu e Sardigna</a></p>
+  <h1>Informativa privacy</h1>
+  <p>Come vengono trattati i dati personali su Trasportu e Sardigna, ai sensi del Regolamento (UE) 2016/679 (GDPR) e del D.Lgs. 196/2003.</p>
+</header>
+<main id="contenuto">
+  <nav class="crumb" aria-label="Percorso"><a href="/">Home</a> / Informativa privacy</nav>
+
+<p class="lead">Questa informativa, redatta ai sensi degli artt. 13 e 14 del Regolamento (UE) 2016/679 («GDPR»), descrive come vengono trattati i dati personali quando una persona visita il sito <strong>trasportuesardigna.it</strong> (e il dominio tecnico <em>trasportu-e-sardigna.pages.dev</em>), cerca collegamenti, fermate e linee del trasporto pubblico in Sardegna, utilizza le funzioni di posizione, crea un account oppure salva fermate, linee e viaggi preferiti.</p>
+<p><strong>Ultimo aggiornamento:</strong> 15 dicembre 2026</p>
+
+<h2>1. Titolare del trattamento</h2>
+<p>Il titolare del trattamento è <strong>Alessio Corda</strong>, persona fisica, che gestisce il servizio Trasportu e Sardigna (di seguito «il gestore»).</p>
+<p>Contatti del titolare (anche per ogni richiesta relativa ai dati personali): <a href="mailto:bentuesonu@gmail.com">bentuesonu@gmail.com</a>.</p>
+<p>Il responsabile della protezione dei dati (DPO/RPD ex art. 37 GDPR) non è stato nominato, non ricorrendo i presupposti obbligatori: il servizio non effettua monitoraggi sistematici su larga scala né trattamenti estesi di categorie particolari di dati.</p>
+
+<h2>2. Quali dati trattiamo e come funzionano i servizi</h2>
+<h3>2.1 Navigazione senza account</h3>
+<p>È possibile usare quasi tutte le funzioni del sito (ricerca percorsi, fermate, linee, mappa, avvisi) senza alcun account. In questo caso il gestore tratta soltanto i dati tecnici di navigazione indispensabili all'erogazione del servizio:</p>
+<ul>
+<li><strong>dati di traffico del sito</strong> (indirizzo IP, data e ora della richiesta, tipo di browser/dispositivo), registrati dai sistemi di hosting e messa in cache descritti al punto 5 per l'erogazione delle pagine e per la sicurezza;</li>
+<li><strong>preferenze di ricerca salvate sul dispositivo</strong>: fermate, linee e viaggi salvati senza account sono conservati esclusivamente nella memoria locale del browser (chiave <code>tes:favorites</code> dell'archiviazione <em>localStorage</em>) e <strong>non vengono mai trasmessi al gestore</strong>;</li>
+<li><strong>impostazioni di accessibilità</strong> (testo grande, contrasto elevato, riduzione animazioni, modalità scura), salvate solo localmente nel browser (chiave <code>tes:accessibility</code>) e mai trasmesse.</li>
+</ul>
+<h3>2.2 Account facoltativo</h3>
+<p>La registrazione è facoltativa e serve soltanto a salvare e sincronizzare i preferiti su più dispositivi. Alla registrazione si forniscono:</p>
+<ul>
+<li><strong>indirizzo e-mail</strong>, usato come identificativo dell'account e per le comunicazioni essenziali del servizio (conferma della registrazione e ripristino della password);</li>
+<li><strong>password</strong>, che non è mai conservata né vista in chiaro dal gestore: è gestita dal sistema di autenticazione del fornitore della piattaforma dati (punto 5), che ne memorizza solo un valore irreversibile (hash);</li>
+<li><strong>token di sessione</strong> (token di accesso e di aggiornamento), conservati nella memoria locale del browser (chiave <code>tes:session</code>) per mantenere l'accesso; possono essere revocati in ogni momento con il logout o con la cancellazione dell'account.</li>
+</ul>
+<h3>2.3 Preferiti sincronizzati</h3>
+<p>Con un account attivo, fermate, linee e viaggi salvati vengono copiati nel database del servizio e associati all'account, per consentire la sincronizzazione tra dispositivi. Questi dati sono visibili solo al titolare dell'account (protezione «per riga» sul database, con accesso esclusivo da parte dell'account proprietario). Il gestore non legge né utilizza i preferiti per scopi diversi dalla sincronizzazione.</p>
+<h3>2.4 Posizione geografica</h3>
+<p>La posizione è utilizzata solo quando l'utente la fornisce volontariamente, dopo il consenso richiesto dal browser, attivando una di queste funzioni: «Usa la mia posizione» nel pianificatore, ricerca delle fermate vicine, geolocalizzazione sulla mappa, guida GPS del viaggio.</p>
+<ul>
+<li>Le <strong>coordinate</strong> vengono inviate al backend del servizio (punto 5) solo per eseguire la ricerca richiesta (fermata più vicina, percorsi con tratti a piedi) e <strong>non vengono conservate in modo persistente</strong> nei sistemi del gestore;</li>
+<li>la <strong>guida GPS del viaggio</strong> (progresso verso la prossima fermata) è calcolata interamente sul dispositivo dell'utente: le coordinate non vengono trasmesse per questa funzione;</li>
+<li>la posizione <strong>non</strong> viene comunicata a terzi diversi dal backend del servizio, <strong>non</strong> è usata per profilazione, pubblicità o statistiche;</li>
+<li>il permesso può essere revocato in ogni momento dalle impostazioni del browser, senza perdere le altre funzioni: è sempre possibile cercare per nome di comune, via, fermata o linea.</li>
+</ul>
+<h3>2.5 Ricerca di luoghi e geocodifica</h3>
+<p>Quando si cerca un luogo che non è una fermata (un indirizzo, un toponimo), il testo digitato viene inviato al servizio di geocodifica pubblico Nominatim di OpenStreetMap Foundation (punto 5) per ottenerne le coordinate, limitatamente all'area della Sardegna. Di tale ricerca vengono trattati solo il testo cercato e i dati tecnici della richiesta; nessun dato dell'account né la posizione GPS vengono trasmessi a questo servizio.</p>
+<h3>2.6 Comunicazioni via e-mail</h3>
+<p>L'indirizzo e-mail dell'account è usato esclusivamente per: verificare la registrazione (e-mail di conferma con link di attivazione), consentire il ripristino della password e rispondere a eventuali richieste inviate dall'utente. Non esistono newsletter, messaggi promozionali o comunicazioni di marketing.</p>
+
+<h2>3. Finalità e basi giuridiche del trattamento</h2>
+<table>
+<thead><tr><th>Finalità</th><th>Dati</th><th>Base giuridica (GDPR)</th></tr></thead>
+<tbody>
+<tr><td>Erogazione del servizio: ricerca di percorsi, fermate, linee, orari, mappa e avvisi.</td><td>Dati di traffico tecnici; termini di ricerca non collegati all'utente.</td><td>Art. 6, par. 1, lett. b) — esecuzione del servizio richiesto dall'interessato; ove non configurabile, art. 6, par. 1, lett. f) — legittimo interesse all'erogazione del servizio.</td></tr>
+<tr><td>Creazione e gestione dell'account facoltativo; verifica dell'e-mail; autenticazione; ripristino della password.</td><td>E-mail, credenziali (hash gestite dal fornitore), token di sessione, log di autenticazione.</td><td>Art. 6, par. 1, lett. b) — esecuzione del servizio richiesto e misure precontrattuali.</td></tr>
+<tr><td>Salvataggio e sincronizzazione dei preferiti tra dispositivi.</td><td>Preferiti (fermate, linee, viaggi), identificativo dell'account.</td><td>Art. 6, par. 1, lett. b) — esecuzione del servizio richiesto.</td></tr>
+<tr><td>Funzioni su richiesta basate sulla posizione (fermate vicine, percorsi da posizione, geolocalizzazione sulla mappa).</td><td>Coordinate del dispositivo, solo su attivazione dell'utente.</td><td>Art. 6, par. 1, lett. b) — esecuzione del servizio richiesto; il consenso alla geolocalizzazione è richiesto preventivamente dal browser secondo la normativa applicabile.</td></tr>
+<tr><td>Geocodifica dei luoghi cercati.</td><td>Testo della ricerca di luogo.</td><td>Art. 6, par. 1, lett. b) — esecuzione del servizio richiesto.</td></tr>
+<tr><td>Sicurezza, integrità e continuità del servizio (prevenzione di abusi, diagnosi tecnica, protezione da accessi non autorizzati).</td><td>Dati di traffico e log tecnici, nella misura strettamente necessaria.</td><td>Art. 6, par. 1, lett. f) — legittimo interesse, previa valutazione di impatto sul rispetto della vita privata; i dati sono minimizzati e conservati per tempi brevi.</td></tr>
+<tr><td>Risposta alle richieste inviate dall'utente (assistenza, esercizio dei diritti).</td><td>Recapito e contenuto della richiesta.</td><td>Art. 6, par. 1, lett. b) e f), secondo il contenuto della richiesta.</td></tr>
+</tbody>
+</table>
+<p>Il gestore <strong>non</strong> utilizza i dati per pubblicità comportamentale, profilazione commerciale, cessione a terzi a fini di marketing o statistiche sugli utenti. Non esistono trattamenti decisionali automatizzati con effetto giuridico (art. 22 GDPR).</p>
+
+<h2>4. Conferimento dei dati</h2>
+<p>L'e-mail è necessaria per creare l'account: senza account restano comunque disponibili tutte le funzioni di ricerca, con i preferiti salvati solo localmente sul dispositivo. La posizione è sempre facoltativa. I dati di traffico tecnici sono indispensabili all'erogazione del servizio via web e non possono essere disattivati, ma sono minimizzati e conservati per tempi brevi.</p>
+
+<h2>5. Destinatari, fornitori e categorie di destinatari</h2>
+<p>I dati personali sono trattati direttamente dal titolare e dai seguenti fornitori che agiscono come responsabili del trattamento ex art. 28 GDPR, nei limiti del servizio reso, sulla base dei rispettivi accordi di trattamento dati:</p>
+<ul>
+<li><strong>Hosting e distribuzione del sito (CDN):</strong> Cloudflare, Inc. — ospita il sito statico (pagine, codice, icone e indice CTM) sulla propria rete di distribuzione globale; tratta i dati di traffico tecnici (indirizzo IP, data/ora, browser) necessari all'erogazione delle pagine e alla sicurezza.</li>
+<li><strong>Piattaforma dati, database e autenticazione:</strong> Supabase, Inc. — fornisce il database, il sistema di autenticazione (iscrizione, verifica e-mail, login) e le funzioni applicative; i dati sono ospitati su infrastruttura Amazon Web Services nella regione <strong>UE di Francoforte (eu-central-1)</strong>, nello Spazio economico europeo (SEE).</li>
+<li><strong>Cartografia e geocodifica:</strong> OpenStreetMap Foundation (Regno Unito) — fornisce le immagini cartografiche della mappa (all'indirizzo IP della richiesta) e il servizio di geocodifica Nominatim (al testo dei luoghi cercati). Non riceve dati dell'account né la posizione GPS dell'utente.</li>
+</ul>
+<p>I dati di trasporto (orari, fermate, linee, avvisi) provengono da <a href="https://www.sardegnamobilita.it/" rel="noopener">Sardegna Mobilità</a> (portal Open Data della Regione Autonoma della Sardegna) e dai feed pubblici degli operatori (Trenitalia, ARST, ATP Sassari, ATP Nuoro, ASPO Olbia, aziende delle linee contributate, CTM Cagliari): si tratta di dati aperti, non personali, che gli operatori <strong>non ricevono dati degli utenti</strong> del sito.</p>
+<p>I dati personali possono inoltre essere comunicati, quando previsto, alle autorità competenti (ad es. su richiesta dell'autorità giudiziaria) o per adempiere a obblighi di legge. Nessun dato è venduto, noleggiato o ceduto a terzi per finalità commerciali.</p>
+
+<h2>6. Trasferimenti di dati verso Paesi terzi</h2>
+<ul>
+<li><strong>Cloudflare, Inc. (Stati Uniti):</strong> per l'hosting e la distribuzione del sito i dati tecnici di traffico possono essere trattati anche fuori dal SEE. Il trasferimento è coperto dalla decisione di adeguatezza dell'Unione europea sull'<em>EU–U.S. Data Privacy Framework</em>, essendo Cloudflare certificata ai sensi di detto quadro.</li>
+<li><strong>OpenStreetMap Foundation (Regno Unito):</strong> il trasferimento è coperto dalla decisione di adeguatezza dell'Unione europea relativa al Regno Unito.</li>
+<li><strong>Database e autenticazione:</strong> i dati di account e preferiti sono ospitati nella regione UE di Francoforte e non sono oggetto di trasferimento verso Paesi terzi da parte del gestore.</li>
+</ul>
+<p>Il gestore non effettua trasferimenti verso Paesi privi di decisione di adeguatezza né verso destinatari non coperti da garanzie adeguate.</p>
+
+<h2>7. Tempi di conservazione</h2>
+<ul>
+<li><strong>Account, credenziali e preferiti sincronizzati:</strong> fino alla cancellazione dell'account richiesta dall'utente o, in caso di cessazione del servizio, fino alla sua chiusura; la cancellazione dai sistemi attivi è completata entro 30 giorni dalla richiesta; le eventuali copie di sicurezza (backup) della piattaforma, ove previste dal piano del fornitore, sono sovrascritte secondo i normali cicli tecnici dello stesso fornitore.</li>
+<li><strong>Token di sessione:</strong> fino al logout, alla scadenza o alla revoca; la copia nel browser resta finché l'utente non esce o cancella i dati di navigazione.</li>
+<li><strong>Dati di posizione:</strong> usati solo per eseguire la ricerca richiesta e non conservati in modo persistente.</li>
+<li><strong>Log di traffico della rete di distribuzione (CDN):</strong> per il tempo tecnicamente necessario all'erogazione e alla sicurezza del servizio, secondo la configurazione del fornitore (ordinariamente pochi giorni o settimane).</li>
+<li><strong>Log di autenticazione della piattaforma dati:</strong> secondo la configurazione del fornitore, per finalità di sicurezza dell'accesso.</li>
+<li><strong>Richieste di assistenza e diritti:</strong> fino alla chiusura della pratica e, comunque, non oltre 12 mesi, salvo necessità di difesa in giudizio o obblighi di legge.</li>
+</ul>
+
+<h2>8. Diritti dell'interessato</h2>
+<p>Ai sensi degli artt. da 15 a 22 GDPR, l'utente può in ogni momento esercitare i diritti di: <strong>accesso</strong> ai propri dati, <strong>rettifica</strong> di dati inesatti, <strong>cancellazione</strong> («diritto all'oblio»), <strong>limitazione</strong> del trattamento, <strong>portabilità</strong> dei dati forniti in formato strutturato e leggibile da altro fornitore, nonché <strong>opposizione</strong> ai trattamenti basati sul legittimo interesse.</p>
+<p>Le richieste possono essere inviate a <a href="mailto:bentuesonu@gmail.com">bentuesonu@gmail.com</a>, anche senza moduli particolari: sarà data riscontro entro un mese dal ricevimento (art. 12, par. 3, GDPR). Se la risposta non è ritenuta soddisfacente, l'utente può proporre reclamo al <a href="https://www.garanteprivacy.it/" rel="noopener">Garante per la protezione dei dati personali</a>, autorità di controllo italiana (Piazza di Montecitorio 121, 00186 Roma, <a href="mailto:garante@gpdp.it">garante@gpdp.it</a>), o ricorso all'autorità giudiziaria ordinaria (artt. 114 e segg. D.Lgs. 196/2003).</p>
+
+<h2>9. Cancellazione dell'account</h2>
+<p>Per chiedere la cancellazione dell'account e dei preferiti sincronizzati basta scrivere a <a href="mailto:bentuesonu@gmail.com">bentuesonu@gmail.com</a> dall'indirizzo collegato all'account, indicando nell'oggetto «Cancellazione account Trasportu e Sardigna». La richiesta è gestita senza formalità eccessive e portata a compimento entro 30 giorni. I preferiti salvati localmente sul dispositivo (senza account) restano solo nel browser dell'utente, che può cancellarli in qualsiasi momento dalle impostazioni dei dati di navigazione.</p>
+
+<h2>10. Minori</h2>
+<p>Il servizio non è destinato a minori e non raccoglie intenzionalmente i loro dati. In Italia, secondo l'art. 8 GDPR e la normativa nazionale di recepimento, il consenso ai servizi della società dell'informazione è autonomo solo a partire dai <strong>14 anni</strong>: per gli utenti di età inferiore l'iscrizione richiede il consenso di chi esercita la responsabilità genitoriale. Il gestore non verifica sistematicamente l'età, ma cancella su richiesta gli account relativi a minori.</p>
+
+<h2>11. Cookie e tecnologie analoghe</h2>
+<p>Il sito <strong>non utilizza cookie di alcun tipo</strong> — né tecnici, né analytics, né pubblicitari o di profilazione — e <strong>non installa strumenti di tracciamento</strong>; non è pertanto mostrato alcun banner per il consenso (in coerenza con gli artt. 122 e 123 del D.Lgs. 196/2003, il provvedimento del Garante dell'8 maggio 2014 e le linee guida del 10 giugno 2021).</p>
+<p>Sono usati esclusivamente meccanismi di archiviazione tecnica nel browser dell'utente, che non comunicano dati a terzi e sono eliminabili dai dati di navigazione:</p>
+<ul>
+<li><code>tes:favorites</code> — preferiti (solo se salvati senza account, restano sul dispositivo);</li>
+<li><code>tes:accessibility</code> — impostazioni di accessibilità e aspetto;</li>
+<li><code>tes:session</code> — token di sessione dell'account, strettamente necessari all'autenticazione;</li>
+<li>cache del <em>service worker</em> dell'applicazione (PWA), che conserva solo le risorse della shell dell'app per il funzionamento offline; orari, dati e cartografie non vengono mai messi in cache.</li>
+</ul>
+<p>La cartografia è caricata dal servizio pubblico di tile OpenStreetMap secondo la normale comunicazione tecnica tra browser e server (senza cookie aggiuntivi da parte del gestore). Se in futuro venissero introdotti cookie o strumenti non strettamente tecnici, l'informativa sarà aggiornata e il consenso sarà raccolto prima della loro attivazione.</p>
+
+<h2>12. Sicurezza dei dati</h2>
+<p>Sono adottate misure tecniche e organizzative adeguate al rischio (art. 32 GDPR): cifratura dei collegamenti (HTTPS); password conservate solo come valore irreversibile dal fornitore dell'autenticazione; accesso ai preferiti limitato esclusivamente all'account proprietario (protezione «per riga» a livello di database); token revocabili; minimizzazione dei dati trattati. In caso di violazione dei dati che presenti rischi per gli interessati, il titolare notificherà il fatto al Garante entro 72 ore (art. 33 GDPR) e informerà gli interessati se previsto (art. 34 GDPR).</p>
+
+<h2>13. Modifiche a questa informativa</h2>
+<p>Questa informativa è aggiornata quando cambiano in modo significativo funzionalità, finalità, fornitori o trattamenti. La data in testa alla pagina indica l'ultima revisione; le versioni precedenti sono conservate dal gestore.</p>
+
+</main>
+<footer>
+  <a href="privacy.html">Privacy</a>
+  <a href="note-legali.html">Note legali</a>
+  <a href="termini.html">Condizioni d'uso</a>
+  <a href="accessibilita.html">Accessibilità</a>
+  <p class="small">Trasportu e Sardigna — Alessio Corda</p>
+</footer>
+</body></html>

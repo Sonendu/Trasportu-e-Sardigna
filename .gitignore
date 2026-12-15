@@ -1,0 +1,10 @@
+.env
+app/.env
+node_modules/
+importer/data/
+dist/
+.DS_Store
+supabase/.temp/
+backup/
+__pycache__/
+*.pyc

@@ -28,16 +28,17 @@
   <style>
     :root{
       color-scheme:light;
-      --green-950:#102b24;--green-900:#173d32;--green-800:#245446;--green-700:#326b58;
-      --green-100:#e8f0ea;--green-050:#f2f6f2;
+      --green-950:#0f2b23;--green-900:#176b58;--green-800:#105844;
+      --green-700:#25866d;--green-100:#e9f4ef;--green-050:#f2f7f4;
+      --lime:#d7ed76;--amber:#f4b94f;
       --sand-100:#f1f0e9;--sand-200:#e8e5d9;--amber-700:#80551c;
-      --ink:#17231e;--muted:#53635c;--muted-2:#616f66;--line:#dce3dd;--line-strong:#b8c6bc;
-      --surface:#ffffff;--surface-soft:#f7f8f5;--page:#f5f6f2;
-      --blue:#1769aa;--blue-soft:#eaf3fb;--red:#a12c2c;--red-soft:#fff0ef;
-      --focus:#a45b00;--success:#206344;
-      --shadow:0 18px 50px rgba(22,52,40,.08);
-      --radius-xl:24px;--radius-lg:18px;--radius-md:13px;
-      --content:1180px;--text-scale:1;
+      --ink:#172a26;--muted:#65756b;--muted-2:#74817b;--line:#e7ebe5;--line-strong:#cfdcd2;
+      --surface:#ffffff;--surface-soft:#f6f7f3;--page:#f6f7f3;
+      --blue:#477bb6;--blue-soft:#eaf0fa;--red:#a12c2c;--red-soft:#fff0ef;
+      --focus:#a45b00;--success:#1e7d5f;
+      --shadow:0 12px 34px rgba(28,48,41,.10);
+      --radius-xl:22px;--radius-lg:18px;--radius-md:13px;
+      --content:1180px;--text-scale:1;--topbar-h:76px;
       font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
     }
     *{box-sizing:border-box}
@@ -593,6 +594,77 @@
     .a11y-kbd kbd{background:var(--green-050,#eef4ef);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:inherit;font-size:calc(10.5px * var(--text-scale))}
     .route-a11y-note{margin:12px 0 0;font-size:calc(12px * var(--text-scale));color:var(--muted);line-height:1.55;border-top:1px solid var(--line);padding-top:10px}
     .route-a11y-note a{text-underline-offset:3px}
+    /* ===================== PROVA REDESIGN — layer di override (stile concept) ===================== */
+    body{letter-spacing:-.01em}
+    .topbar{border-bottom:1px solid var(--line)}
+    .topbar-inner{height:var(--topbar-h);gap:28px}
+    .brand-mark{width:40px;height:40px;border-radius:13px;box-shadow:0 5px 12px rgba(23,107,88,.19)}
+    .brand-name{font-weight:850;letter-spacing:-.045em}
+    .brand-sub{color:var(--green-900);font-weight:750;letter-spacing:.14em}
+    .nav-button{border-radius:13px;padding:11px 16px;min-height:0;color:#64716b;font-size:calc(13px * var(--text-scale));font-weight:720;transition:color .18s ease,background .18s ease}
+    .nav-button:hover{background:#f3f6f2;color:var(--ink)}
+    .nav-button[aria-current="page"]{color:var(--green-900);background:var(--green-100)}
+    .icon-button{border-radius:13px}
+    .btn{border-radius:13px}
+    .btn-primary{box-shadow:0 7px 15px rgba(23,107,88,.18)}
+    .btn-primary:hover{background:#105844;border-color:#105844;transform:translateY(-1px)}
+    .btn-secondary{border-color:#d9e6dd}
+
+    /* Vista Viaggia: workspace pannello + mappa dominante */
+    .workspace-view{padding:0}
+    .workspace{display:grid;grid-template-columns:430px minmax(0,1fr);height:calc(100dvh - var(--topbar-h));min-height:540px}
+    .ws-panel{overflow-y:auto;border-right:1px solid var(--line);background:var(--page);padding:25px 22px 34px 28px}
+    .ws-panel h1{margin:0;max-width:340px;font-size:calc(30px * var(--text-scale));letter-spacing:-.055em;line-height:1.04;font-weight:850}
+    .ws-panel .hero-copy{font-size:calc(13px * var(--text-scale));line-height:1.5;max-width:340px;margin:10px 0 20px}
+    .ws-panel .eyebrow{margin-bottom:10px}
+    .ws-panel .panel{border-radius:var(--radius-xl);box-shadow:0 6px 18px rgba(28,48,41,.035)}
+    .quick-tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+    .quick-tiles .feature-tile{padding:11px 12px;border-radius:14px}
+    .quick-tiles .feature-tile strong{font-size:calc(12px * var(--text-scale))}
+    .quick-tiles .feature-tile span{font-size:calc(10px * var(--text-scale))}
+    .ws-panel .results-grid{grid-template-columns:1fr;gap:9px}
+    .journey-card{border-radius:18px;cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+    .journey-card:hover{border-color:#b7d5c7;box-shadow:0 7px 19px rgba(28,48,41,.055);transform:translateY(-1px)}
+    .ws-panel .suggestions{border-radius:16px;box-shadow:var(--shadow)}
+    .ws-panel .suggestion{border-radius:10px}
+    .ws-panel .departure-card,.saved-card{border-radius:16px}
+
+    .ws-map{position:relative;min-width:0;background:#e8eee8}
+    .ws-map .map-canvas{position:absolute;inset:0;height:auto;border-radius:0;z-index:1}
+    .ws-map .map-fallback{position:absolute;inset:0;height:auto;z-index:2;background:var(--surface)}
+    .map-status{position:absolute;z-index:400;left:22px;top:20px;background:rgba(255,255,255,.95);border:1px solid rgba(228,235,228,.95);border-radius:13px;box-shadow:0 7px 20px rgba(38,60,48,.09);padding:10px 13px;display:flex;align-items:center;gap:8px;font-size:calc(10px * var(--text-scale));color:#5c6e63;font-weight:750;backdrop-filter:blur(8px);max-width:min(360px,72%)}
+    .map-status .status-dot{width:7px;height:7px;border-radius:50%;background:#39a77b;box-shadow:0 0 0 4px #e5f3eb;flex:0 0 auto}
+    .map-status .map-status-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ws-map .map-quick-actions{position:absolute;z-index:400;right:20px;top:20px;flex-direction:column;display:flex;gap:7px}
+    .ws-map .map-quick-actions button{width:42px;height:42px;border-radius:13px;background:rgba(255,255,255,.96);border:1px solid rgba(226,233,226,.95);box-shadow:0 5px 14px rgba(38,60,48,.08);color:#566a5e;backdrop-filter:blur(8px)}
+    .map-legend{position:absolute;z-index:400;right:20px;bottom:21px;background:rgba(255,255,255,.94);border:1px solid rgba(226,233,226,.95);box-shadow:0 6px 17px rgba(38,60,48,.08);backdrop-filter:blur(8px);border-radius:13px;padding:10px 12px;display:flex;gap:14px}
+    .legend-item{display:flex;align-items:center;gap:6px;color:#68766d;font-size:calc(9px * var(--text-scale));font-weight:700}
+    .legend-dot{width:8px;height:8px;border-radius:50%;background:var(--green-900)}
+    .legend-line{width:17px;height:3px;border-radius:2px;background:var(--green-900)}
+    .legend-user{width:8px;height:8px;border-radius:50%;background:var(--blue)}
+    .ws-map .map-alt{position:absolute;z-index:400;left:23px;bottom:22px;max-width:300px;background:rgba(255,255,255,.96);border:1px solid rgba(226,233,226,.95);border-radius:16px;padding:6px 15px;box-shadow:0 7px 20px rgba(38,60,48,.09);backdrop-filter:blur(8px);border-top:1px solid rgba(226,233,226,.95)}
+    .ws-map .map-alt[open]{padding-bottom:13px}
+    .ws-map .map-alt summary{min-height:30px;font-weight:800}
+    .leaflet-control-attribution{font-size:calc(9px * var(--text-scale)) !important;background:rgba(255,255,255,.75) !important}
+    .leaflet-popup-content-wrapper{border-radius:13px !important;box-shadow:0 8px 22px rgba(24,49,38,.14) !important}
+
+    .prova-pill{position:fixed;z-index:1500;bottom:12px;left:12px;background:rgba(28,45,38,.92);color:#f5f8f3;padding:7px 12px;border-radius:99px;font-size:calc(9px * var(--text-scale));display:flex;align-items:center;gap:7px;box-shadow:0 5px 16px rgba(0,0,0,.13);white-space:nowrap}
+    .prova-pill b{color:var(--lime);font-weight:850}
+
+    @media(max-width:900px){:root{--topbar-h:70px}.workspace{grid-template-columns:380px minmax(0,1fr)}}
+    @media(max-width:700px){
+      .workspace{display:block;height:auto;min-height:0}
+      .ws-panel{border-right:0;overflow:visible;padding:18px 16px 26px}
+      .ws-panel h1{font-size:calc(23px * var(--text-scale));max-width:none}
+      .ws-map{height:42vh;min-height:300px}
+      .map-status{left:14px;top:14px;font-size:calc(9px * var(--text-scale));padding:8px 10px}
+      .ws-map .map-quick-actions{top:14px;right:14px}
+      .ws-map .map-quick-actions button{width:38px;height:38px}
+      .map-legend{display:none}
+      .ws-map .map-alt{left:14px;right:14px;bottom:14px;max-width:none}
+      .prova-pill{bottom:76px;left:auto;right:12px;font-size:calc(8px * var(--text-scale))}
+    }
+    @media(max-width:380px){:root{--topbar-h:66px}}
   </style>
 </head>
 <body>
@@ -631,18 +703,13 @@
 
   <main id="contenuto">
     <!-- ======================= VIAGGIA ======================= -->
-    <section class="view" id="screen-journey" data-screen="journey" aria-labelledby="journeyHeading">
-      <div class="wrap hero">
-        <div class="hero-top">
-          <div>
-            <p class="eyebrow">Il tuo viaggio, in un unico posto</p>
-            <h1 id="journeyHeading">Dove vuoi andare?</h1>
-            <p class="hero-copy">Confronta autobus e treni, trova le fermate e organizza il tuo spostamento in Sardegna.</p>
-          </div>
-          <p class="hero-aside">Informazioni aggiornate in base ai dati resi disponibili dagli operatori.</p>
-        </div>
+    <section class="view workspace-view" id="screen-journey" data-screen="journey" aria-labelledby="journeyHeading">
+      <div class="workspace">
+        <aside class="ws-panel" aria-label="Pianificazione del viaggio">
+          <p class="eyebrow">Il tuo prossimo viaggio</p>
+          <h1 id="journeyHeading">La Sardegna, più vicina.</h1>
+          <p class="hero-copy">Trova il modo migliore per arrivare: parti da un indirizzo, una fermata o un luogo e confronta autobus e treni su un’unica mappa.</p>
 
-        <div class="hero-grid">
           <section class="panel planner" aria-labelledby="searchTitle">
             <div class="panel-heading">
               <div>
@@ -713,62 +780,54 @@
             </form>
           </section>
 
-          <aside class="side-stack" aria-label="Accesso rapido ai servizi">
-            <div class="side-feature">
-              <p class="section-kicker">La rete, più semplice</p>
-              <h2>Un solo punto di partenza.</h2>
-              <p>Consulta fermate, linee e collegamenti con un'esperienza pensata per tutta la Sardegna.</p>
-              <a class="btn" href="#fermate" data-view-link="stops">Esplora le fermate</a>
-              <img class="feature-art" src="/images/mascot-256.png" alt="" width="160" height="160">
-            </div>
-            <div class="feature-tiles">
-              <button class="feature-tile" type="button" id="quickNearby">
-                <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></span>
-                <div><strong>Fermate vicine</strong><span>Entro 2 km dalla tua posizione.</span></div>
-              </button>
-              <button class="feature-tile" type="button" id="quickLocation">
-                <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 10c0 5.1-8 12-8 12S4 15.1 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
-                <div><strong>Usa la posizione</strong><span>Parti dal punto in cui ti trovi.</span></div>
-              </button>
-            </div>
-          </aside>
-        </div>
-      </div>
 
-      <div class="wrap">
-        <section class="panel map-card" aria-labelledby="journeyMapTitle" style="margin-top:16px">
-          <div class="map-head">
-            <div><h2 id="journeyMapTitle">Mappa del percorso</h2><div class="map-meta" id="journeyMapMeta">La mappa si adatterà al percorso selezionato</div></div>
-            <div class="map-quick-actions">
-              <button type="button" id="journeyMapLocate" class="icon-button" aria-label="Centra sulla mia posizione" title="La mia posizione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
-              <button type="button" id="journeyMapFit" class="icon-button" aria-label="Adatta la mappa al percorso" title="Adatta al percorso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+          <div class="quick-tiles">
+            <div class="feature-tiles">
+            <button class="feature-tile" type="button" id="quickNearby">
+            <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></span>
+            <div><strong>Fermate vicine</strong><span>Entro 2 km dalla tua posizione.</span></div>
+            </button>
+            <button class="feature-tile" type="button" id="quickLocation">
+            <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 10c0 5.1-8 12-8 12S4 15.1 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+            <div><strong>Usa la posizione</strong><span>Parti dal punto in cui ti trovi.</span></div>
+            </button>
             </div>
           </div>
+
+                  <section id="journeyResults" class="results-section" aria-labelledby="resultsTitle" hidden>
+                    <div class="results-top">
+                      <div><h2 id="resultsTitle">Percorsi disponibili</h2><p class="results-caption" id="resultsCaption">Seleziona il percorso più adatto al tuo viaggio.</p></div>
+                      <select id="resultsSort" class="sort-select" aria-label="Ordina i percorsi"><option value="arrival">Arrivo più rapido</option><option value="duration">Durata minore</option><option value="transfers">Meno cambi</option><option value="departure">Partenza prima</option></select>
+                    </div>
+                    <div id="journeyCards" class="results-grid"></div>
+                    <section id="journeyDetail" class="panel journey-detail" aria-labelledby="journeyDetailTitle" hidden>
+                      <div class="detail-header">
+                        <div><h3 id="journeyDetailTitle">Dettagli del viaggio</h3><p id="journeyDetailSub"></p></div>
+                        <button id="saveJourney" type="button" class="btn btn-secondary">Salva viaggio</button>
+                      </div>
+                      <ol id="journeyTimeline" class="timeline"></ol>
+                      <p class="route-a11y-note"><strong>Accessibilità del percorso: informazione non disponibile.</strong> I dati pubblicati dagli operatori non indicano l'accessibilità di fermate, veicoli e assistenza. Prima di viaggiare chiedi informazioni all'operatore che effettua il servizio. <a href="/documenti-legali/pagine/accessibilita">Informazioni sull'accessibilità del servizio</a>.</p>
+                      <div class="detail-actions">
+                        <button type="button" id="startGuidance" class="btn btn-primary">Segui questo viaggio</button>
+                        <button type="button" id="closeJourneyDetail" class="btn btn-secondary">Chiudi dettagli</button>
+                      </div>
+                      <div id="guidancePanel" class="guidance-panel" role="status" aria-live="off" hidden></div>
+                    </section>
+                    <div id="journeyLiveStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+                  </section>
+        </aside>
+
+        <section class="ws-map" aria-label="Mappa interattiva del viaggio">
+          <h2 id="journeyMapTitle" class="sr-only">Mappa del percorso</h2>
           <div id="journeyMap" class="map-canvas" role="application" aria-label="Mappa interattiva del viaggio. La descrizione testuale sotto la mappa riporta i punti e i tratti del percorso."></div>
           <div id="journeyMapFallback" class="map-fallback" hidden>Mappa non disponibile. Puoi comunque consultare i risultati e le istruzioni testuali del viaggio.</div>
-          <details class="map-alt"><summary>Descrizione testuale della mappa</summary><ol id="journeyMapDescription"><li>La mappa mostra la Sardegna. Dopo una ricerca verranno elencate qui le fermate e le tratte del viaggio.</li></ol></details>
-        </section>
-
-        <section id="journeyResults" class="results-section" aria-labelledby="resultsTitle" hidden>
-          <div class="results-top">
-            <div><h2 id="resultsTitle">Percorsi disponibili</h2><p class="results-caption" id="resultsCaption">Seleziona il percorso più adatto al tuo viaggio.</p></div>
-            <select id="resultsSort" class="sort-select" aria-label="Ordina i percorsi"><option value="arrival">Arrivo più rapido</option><option value="duration">Durata minore</option><option value="transfers">Meno cambi</option><option value="departure">Partenza prima</option></select>
+          <div class="map-status"><span class="status-dot" aria-hidden="true"></span><span class="map-status-text" id="journeyMapMeta">La mappa si adatterà al percorso selezionato</span></div>
+          <div class="map-quick-actions">
+            <button type="button" id="journeyMapLocate" class="icon-button" aria-label="Centra sulla mia posizione" title="La mia posizione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
+            <button type="button" id="journeyMapFit" class="icon-button" aria-label="Adatta la mappa al percorso" title="Adatta al percorso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
           </div>
-          <div id="journeyCards" class="results-grid"></div>
-          <section id="journeyDetail" class="panel journey-detail" aria-labelledby="journeyDetailTitle" hidden>
-            <div class="detail-header">
-              <div><h3 id="journeyDetailTitle">Dettagli del viaggio</h3><p id="journeyDetailSub"></p></div>
-              <button id="saveJourney" type="button" class="btn btn-secondary">Salva viaggio</button>
-            </div>
-            <ol id="journeyTimeline" class="timeline"></ol>
-            <p class="route-a11y-note"><strong>Accessibilità del percorso: informazione non disponibile.</strong> I dati pubblicati dagli operatori non indicano l'accessibilità di fermate, veicoli e assistenza. Prima di viaggiare chiedi informazioni all'operatore che effettua il servizio. <a href="/documenti-legali/pagine/accessibilita">Informazioni sull'accessibilità del servizio</a>.</p>
-            <div class="detail-actions">
-              <button type="button" id="startGuidance" class="btn btn-primary">Segui questo viaggio</button>
-              <button type="button" id="closeJourneyDetail" class="btn btn-secondary">Chiudi dettagli</button>
-            </div>
-            <div id="guidancePanel" class="guidance-panel" role="status" aria-live="off" hidden></div>
-          </section>
-          <div id="journeyLiveStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+          <div class="map-legend" aria-hidden="true"><span class="legend-item"><span class="legend-dot"></span>Fermata</span><span class="legend-item"><span class="legend-line"></span>Percorso</span><span class="legend-item"><span class="legend-user"></span>La tua posizione</span></div>
+                    <details class="map-alt"><summary>Descrizione testuale della mappa</summary><ol id="journeyMapDescription"><li>La mappa mostra la Sardegna. Dopo una ricerca verranno elencate qui le fermate e le tratte del viaggio.</li></ol></details>
         </section>
       </div>
 
@@ -1104,6 +1163,8 @@
       </div>
     </div>
   </dialog>
+
+  <div class="prova-pill"><b>PROVA LOCALE</b><span>nuovo design · ramo prova-redesign-concept · non pubblicato</span></div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

@@ -1,0 +1,80 @@
+name: import-feeds
+
+# Pipeline GTFS: download -> validazione -> import nel database Supabase.
+# Se la validazione fallisce (exit code != 0) l'import non parte.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 04:00 UTC = 05:00 ora italiana (CET); in estate (CEST) sono le 06:00 locali
+    - cron: "0 4 * * *"
+
+concurrency:
+  group: import-feeds
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: importer/requirements.txt
+
+      - name: Installa dipendenze
+        run: pip install -r importer/requirements.txt
+
+      - name: Crea .env (senza stampare il segreto)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: printf 'SUPABASE_DB_URL=%s\n' "$SUPABASE_DB_URL" > .env
+
+      - name: Scarica feed GTFS
+        run: python importer/download_feeds.py --all
+
+      - name: Verifica scaricamenti
+        # download_feeds.py logga gli errori ma esce 0: senza questo gate un feed
+        # mancante verrebbe saltato in silenzio da validazione e import.
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          data = json.load(open('importer/feeds.json'))
+          ids = [f['id'] for op in data['operators'] for f in op['feeds']]
+          missing = [i for i in ids if not (pathlib.Path('importer/data') / f'{i}.zip').exists()]
+          for i in missing:
+              print(f'Feed non scaricato: {i}')
+          sys.exit(1 if missing else 0)
+          PY
+
+      - name: Valida feed GTFS
+        run: python importer/validate_gtfs.py
+
+      - name: Importa feed GTFS nel database
+        id: import_step
+        run: python importer/import_gtfs.py --all
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "## Report import-feeds"
+            echo ""
+            echo "- Data/ora (UTC): $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "- Esito import: ${{ steps.import_step.outcome }}"
+            echo ""
+            echo "### Feed configurati"
+            echo ""
+            echo '```'
+            python -c "import json; d=json.load(open('importer/feeds.json')); [print(f['id']) for op in d['operators'] for f in op['feeds']]"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

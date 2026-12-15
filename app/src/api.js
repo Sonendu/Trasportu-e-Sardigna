@@ -845,6 +845,30 @@ export async function searchJourneys({ origin, destination, datetime, modes, max
     })),
   }))
 
+  // Cambio con tratto a piedi fra le due corse (transfer_walk_meters dal
+  // routing): inserisce la gamba «A piedi» nella timeline.
+  for (const it of itineraries) {
+    const walkMeters = Math.round(Number(it.transfer_walk_meters) || 0)
+    if (it.transfers === 1 && walkMeters > 40 && (it.legs || []).length === 2) {
+      const [leg1, leg2] = it.legs
+      const minutes = walkMinutes(walkMeters)
+      const walkLeg = {
+        mode: 'walk',
+        line: '',
+        agency: 'A piedi',
+        from: leg1.to,
+        to: leg2.from,
+        departure: leg1.arrival,
+        arrival: shiftIso(leg1.arrival, minutes) || leg2.departure,
+        feed_id: null,
+        trip_id: null,
+        walk_meters: walkMeters,
+        shape: null,
+      }
+      it.legs = [leg1, walkLeg, leg2]
+    }
+  }
+
   // Filtri lato client: mezzi selezionati e numero massimo di cambi.
   itineraries = itineraries.filter((it) => {
     if (Number(max_transfers) === 0 && it.transfers > 0) return false

@@ -612,7 +612,7 @@
 
     /* Vista Viaggia: workspace pannello + mappa dominante */
     .workspace-view{padding:0}
-    .workspace{display:grid;grid-template-columns:430px minmax(0,1fr);height:calc(100dvh - var(--topbar-h));min-height:540px}
+    .workspace{display:grid;grid-template-columns:430px minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:calc(100vh - var(--topbar-h));height:calc(100dvh - var(--topbar-h));min-height:540px}
     .ws-panel{overflow-y:auto;border-right:1px solid var(--line);background:var(--page);padding:25px 22px 34px 28px}
     .ws-panel h1{margin:0;max-width:340px;font-size:calc(30px * var(--text-scale));letter-spacing:-.055em;line-height:1.04;font-weight:850}
     .ws-panel .hero-copy{font-size:calc(13px * var(--text-scale));line-height:1.5;max-width:340px;margin:10px 0 20px}
@@ -653,10 +653,9 @@
 
     @media(max-width:900px){:root{--topbar-h:70px}.workspace{grid-template-columns:380px minmax(0,1fr)}}
     @media(max-width:700px){
-      .workspace{display:block;height:auto;min-height:0}
-      .ws-panel{border-right:0;overflow:visible;padding:18px 16px 26px}
-      .ws-panel h1{font-size:calc(23px * var(--text-scale));max-width:none}
-      .ws-map{height:42vh;min-height:300px}
+      .workspace{display:flex;flex-direction:column;min-height:0}
+      .ws-map{order:-1;height:44vh;min-height:280px;flex:0 0 auto}
+      .ws-panel{overflow:visible;padding:18px 16px 26px}
       .map-status{left:14px;top:14px;font-size:calc(9px * var(--text-scale));padding:8px 10px}
       .ws-map .map-quick-actions{top:14px;right:14px}
       .ws-map .map-quick-actions button{width:38px;height:38px}

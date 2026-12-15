@@ -199,6 +199,7 @@ function dbStop(row, distanceMeters) {
       name: row.name,
       subtitle: 'CTM Cagliari · orari in streaming',
       feed_id: 'ctm',
+      operator_code: 'ctm',
       stop_id: row.gtfs_stop_id,
       db_stop_id: row.id,
       gtfs_stop_id: row.gtfs_stop_id,
@@ -218,6 +219,7 @@ function dbStop(row, distanceMeters) {
     name: row.name,
     subtitle: `${row.operator_name} · fermata nel database`,
     feed_id: 'db',
+    operator_code: row.operator_code,
     stop_id: row.id,
     gtfs_stop_id: row.gtfs_stop_id,
     lat: row.latitude,
@@ -238,6 +240,7 @@ function ctmStop(stop) {
     name: stop.name,
     subtitle: 'CTM Cagliari · orari in streaming',
     feed_id: 'ctm',
+    operator_code: 'ctm',
     stop_id: stop.gtfs_stop_id,
     gtfs_stop_id: stop.gtfs_stop_id,
     lat: stop.latitude,
@@ -247,30 +250,57 @@ function ctmStop(stop) {
   }
 }
 
-async function searchAllStops(term, limit) {
-  const results = await Promise.allSettled([
-    rpc('search_stops', { p_term: term, p_limit: limit }),
-    edgeFunction('ctm-cache', `?q=${encodeURIComponent(term)}&limit=${limit}`),
-  ])
-  const dbRows =
-    results[0].status === 'fulfilled' && Array.isArray(results[0].value) ? results[0].value : []
-  const ctmRows =
-    results[1].status === 'fulfilled' && Array.isArray(results[1].value?.stops)
-      ? results[1].value.stops
-      : []
+// Filtra i risultati per codice operatore. `operators` è null/[] = tutti i
+// servizi (ricerca incrociata); altrimenti solo gli operatori indicati.
+function matchesOperators(row, operators) {
+  if (!Array.isArray(operators) || operators.length === 0) return true
+  return operators.includes(row.operator_code)
+}
+
+async function searchAllStops(term, limit, operators = null) {
+  // Prova prima la RPC con il filtro lato database (search_stops v2 con
+  // p_operators); se la funzione remota è ancora la versione senza il
+  // parametro, ripete senza filtro e filtra qui i risultati.
+  let dbRows = []
+  const hasFilter = Array.isArray(operators) && operators.length > 0
+  try {
+    // Senza filtro si omette p_operators: la chiamata funziona sia con la
+    // RPC v2 sia con la vecchia search_stops(text, integer).
+    dbRows = await rpc('search_stops', hasFilter
+      ? { p_term: term, p_limit: limit, p_operators: operators }
+      : { p_term: term, p_limit: limit })
+  } catch {
+    // RPC v2 non ancora distribuita (o errore di rete): riprova senza il
+    // parametro e filtra i risultati qui.
+    try {
+      dbRows = await rpc('search_stops', { p_term: term, p_limit: limit })
+    } catch {
+      dbRows = []
+    }
+    if (!Array.isArray(dbRows)) dbRows = []
+    if (hasFilter) dbRows = dbRows.filter((row) => matchesOperators(row, operators))
+  }
+  const wantCtm = matchesOperators({ operator_code: 'ctm' }, operators)
+  const ctmPromise =
+    wantCtm
+      ? edgeFunction('ctm-cache', `?q=${encodeURIComponent(term)}&limit=${limit}`).catch(() => null)
+      : Promise.resolve(null)
+  const ctmRows = (await ctmPromise)?.stops
   // Le fermate CTM del DB (ora con db_stop_id) primano su quelle dell'edge:
   // l'edge aggiunge solo le fermate non ancora presenti nel DB (dedup per
   // gtfs_stop_id), così non si duplicano i risultati.
   const dbPlaces = dbRows.map((row) => dbStop(row))
-  const edgeOnly = ctmRows.filter(
-    (stop) =>
-      !dbPlaces.some(
-        (place) =>
-          place.feed_id === 'ctm' &&
-          place.gtfs_stop_id != null &&
-          place.gtfs_stop_id === stop?.gtfs_stop_id
+  const edgeOnly = Array.isArray(ctmRows)
+    ? ctmRows.filter(
+        (stop) =>
+          !dbPlaces.some(
+            (place) =>
+              place.feed_id === 'ctm' &&
+              place.gtfs_stop_id != null &&
+              place.gtfs_stop_id === stop?.gtfs_stop_id
+          )
       )
-  )
+    : []
   return [...dbPlaces, ...edgeOnly.map(ctmStop)]
 }
 
@@ -379,8 +409,8 @@ async function geocodePlaces(term) {
 // /api/suggest — suggerimenti per il pianificatore. Fermate e luoghi sono
 // esportati separatamente così l'interfaccia può mostrare subito le fermate
 // e aggiungere gli indirizzi appena la geocodifica risponde.
-export async function suggestStops(q, limit = 8) {
-  return searchAllStops(q, Math.min(limit, 30))
+export async function suggestStops(q, limit = 8, operators = null) {
+  return searchAllStops(q, Math.min(limit, 30), operators)
 }
 
 export async function suggestPlaces(q, limit = 4) {
@@ -388,17 +418,17 @@ export async function suggestPlaces(q, limit = 4) {
   return (Array.isArray(places) ? places : []).slice(0, limit)
 }
 
-export async function suggest(q, limit = 8) {
+export async function suggest(q, limit = 8, operators = null) {
   const [stops, places] = await Promise.all([
-    suggestStops(q, limit),
+    suggestStops(q, limit, operators),
     suggestPlaces(q, Math.min(limit, 4)),
   ])
   return [...stops, ...places]
 }
 
 // /api/stops/search — ricerca fermate nella sezione Fermate.
-export async function searchStops(q, limit = 14) {
-  return searchAllStops(q, Math.min(limit, 30))
+export async function searchStops(q, limit = 14, operators = null) {
+  return searchAllStops(q, Math.min(limit, 30), operators)
 }
 
 // /api/stops/nearby — fermate vicine per GPS (solo database: le fermate CTM

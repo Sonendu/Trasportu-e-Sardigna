@@ -243,6 +243,13 @@
     .map-quick-actions button{width:44px;padding:0}
     .refresh-button:disabled{opacity:.5}
     .map-canvas{height:440px;background:#e8eee8}
+    /* Mappa come elemento dominante della vista Viaggia */
+    #screen-journey > .wrap.hero .map-card .map-canvas{height:60vh;min-height:420px;max-height:620px}
+    .map-card{position:relative}
+    .map-search-pill{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:600;display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:inherit;font-weight:800;font-size:.95rem;box-shadow:0 6px 18px rgba(15,25,20,.16);cursor:pointer}
+    .map-search-pill svg{width:17px;height:17px}
+    .map-search-pill:hover{border-color:var(--green-800)}
+    .nearby-home-list{display:grid;gap:10px}
     .map-fallback{height:260px;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted)}
     .map-alt{border-top:1px solid var(--line);padding:10px 14px;font-size:12px;color:var(--muted)}
     .map-alt summary{cursor:pointer;font-weight:750;color:var(--ink);min-height:34px;display:flex;align-items:center}
@@ -504,6 +511,8 @@
       .service-card .tile-icon{margin-bottom:12px}
       .lower-grid{grid-template-columns:1fr}
       .map-canvas{height:44vh;min-height:260px;max-height:380px}
+      #screen-journey > .wrap.hero .map-card .map-canvas{height:42vh;min-height:300px;max-height:430px}
+      .map-search-pill{top:10px;padding:10px 15px;font-size:.9rem}
       .results-grid{grid-template-columns:1fr;gap:9px}
       .journey-card{padding:13px}
       .journey-times strong{font-size:1.35rem}
@@ -642,6 +651,20 @@
           <p class="hero-aside">Informazioni aggiornate in base ai dati resi disponibili dagli operatori.</p>
         </div>
 
+        <section class="panel map-card" aria-labelledby="journeyMapTitle">
+          <button type="button" id="mapSearchJump" class="map-search-pill" aria-label="Apri la ricerca del viaggio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Dove vuoi andare?</button>
+          <div class="map-head">
+            <div><h2 id="journeyMapTitle">Mappa del percorso</h2><div class="map-meta" id="journeyMapMeta">La mappa si adatterà al percorso selezionato</div></div>
+            <div class="map-quick-actions">
+              <button type="button" id="journeyMapLocate" class="icon-button" aria-label="Centra sulla mia posizione" title="La mia posizione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
+              <button type="button" id="journeyMapFit" class="icon-button" aria-label="Adatta la mappa al percorso" title="Adatta al percorso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+            </div>
+          </div>
+          <div id="journeyMap" class="map-canvas" role="application" aria-label="Mappa interattiva del viaggio. La descrizione testuale sotto la mappa riporta i punti e i tratti del percorso."></div>
+          <div id="journeyMapFallback" class="map-fallback" hidden>Mappa non disponibile. Puoi comunque consultare i risultati e le istruzioni testuali del viaggio.</div>
+          <details class="map-alt"><summary>Descrizione testuale della mappa</summary><ol id="journeyMapDescription"><li>La mappa mostra la Sardegna. Dopo una ricerca verranno elencate qui le fermate e le tratte del viaggio.</li></ol></details>
+        </section>
+
         <div class="hero-grid">
           <section class="panel planner" aria-labelledby="searchTitle">
             <div class="panel-heading">
@@ -736,17 +759,12 @@
       </div>
 
       <div class="wrap">
-        <section class="panel map-card" aria-labelledby="journeyMapTitle" style="margin-top:16px">
-          <div class="map-head">
-            <div><h2 id="journeyMapTitle">Mappa del percorso</h2><div class="map-meta" id="journeyMapMeta">La mappa si adatterà al percorso selezionato</div></div>
-            <div class="map-quick-actions">
-              <button type="button" id="journeyMapLocate" class="icon-button" aria-label="Centra sulla mia posizione" title="La mia posizione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
-              <button type="button" id="journeyMapFit" class="icon-button" aria-label="Adatta la mappa al percorso" title="Adatta al percorso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
-            </div>
+        <section class="panel" id="nearbyHome" aria-labelledby="nearbyHomeTitle">
+          <div class="panel-heading">
+            <div><h2 id="nearbyHomeTitle">Vicino a te</h2><div class="map-meta" id="nearbyHomeMeta">Carico le fermate e le prossime partenze…</div></div>
+            <button type="button" class="btn btn-secondary" id="nearbyHomeLocate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>Usa la mia posizione</button>
           </div>
-          <div id="journeyMap" class="map-canvas" role="application" aria-label="Mappa interattiva del viaggio. La descrizione testuale sotto la mappa riporta i punti e i tratti del percorso."></div>
-          <div id="journeyMapFallback" class="map-fallback" hidden>Mappa non disponibile. Puoi comunque consultare i risultati e le istruzioni testuali del viaggio.</div>
-          <details class="map-alt"><summary>Descrizione testuale della mappa</summary><ol id="journeyMapDescription"><li>La mappa mostra la Sardegna. Dopo una ricerca verranno elencate qui le fermate e le tratte del viaggio.</li></ol></details>
+          <div id="nearbyHomeList" class="nearby-home-list"></div>
         </section>
 
         <section id="journeyResults" class="results-section" aria-labelledby="resultsTitle" hidden>

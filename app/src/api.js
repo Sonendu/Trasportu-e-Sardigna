@@ -188,6 +188,27 @@ async function fetchLiveUpdates(gtfsTripIds) {
 // ---------------------------------------------------------------------------
 
 function dbStop(row, distanceMeters) {
+  // Fermate CTM nel modello canonico: orari e board restano sull'edge
+  // ctm-cache, quindi restano escluse dal routing (external: true).
+  if (row.operator_code === 'ctm') {
+    const ctmPlace = {
+      kind: 'stop',
+      label: row.name,
+      name: row.name,
+      subtitle: 'CTM Cagliari · orari in streaming',
+      feed_id: 'ctm',
+      stop_id: row.gtfs_stop_id,
+      gtfs_stop_id: row.gtfs_stop_id,
+      lat: row.latitude,
+      lon: row.longitude,
+      operator_name: 'CTM Cagliari',
+      external: true,
+    }
+    if (distanceMeters != null && Number.isFinite(Number(distanceMeters))) {
+      ctmPlace.distance_km = Math.round(Number(distanceMeters) / 100) / 10
+    }
+    return ctmPlace
+  }
   const place = {
     kind: 'stop',
     label: row.name,
@@ -234,7 +255,9 @@ async function searchAllStops(term, limit) {
     results[1].status === 'fulfilled' && Array.isArray(results[1].value?.stops)
       ? results[1].value.stops
       : []
-  return [...dbRows.map((row) => dbStop(row)), ...ctmRows.map(ctmStop)]
+  // le CTM arrivano già dall'edge ctm-cache: escluse dal DB per non duplicarle
+  const dbOnly = dbRows.filter((row) => row.operator_code !== 'ctm')
+  return [...dbOnly.map((row) => dbStop(row)), ...ctmRows.map(ctmStop)]
 }
 
 // ---------------------------------------------------------------------------

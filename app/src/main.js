@@ -254,7 +254,7 @@ import {
     document.addEventListener('keydown',e=>{if(e.key==='Escape'){$id('saveToast').hidden=true;}});
     // La cache locale del tabellone non effettua richieste continue: polling 30 s, countdown client ogni secondo.
     if(state.refreshTimer)clearInterval(state.refreshTimer);state.refreshTimer=setInterval(()=>{if(state.selectedStop&&state.view==='stops'&&!document.hidden)loadDepartures();},30000);state.countdownTimer=setInterval(updateCountdowns,1000);
-    $id('journeyDateTime').value=localDateTimeValue(new Date(Date.now()+10*60000));
+    $id('journeyDateTime').value=localDateTimeValue();
     ensureMap('journey');renderFavorites();updateAccountUI();if(apiStoredSession()){syncFavoritesAfterLogin().catch(()=>{});}
     if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{}));}
     if(location.hash==='#fermate')switchView('stops');else if(location.hash==='#linee')switchView('lines');else if(location.hash==='#salvati')switchView('saved');else if(location.hash==='#mappa')switchView('map');else if(location.hash==='#avvisi')switchView('alerts');else if(location.hash==='#impostazioni')switchView('settings');else if(location.hash==='#viaggio'||location.hash==='#viaggia')switchView('journey');

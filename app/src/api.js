@@ -78,6 +78,51 @@ async function restGet(path) {
   return fetchJson(`${REST_BASE}${path}`)
 }
 
+// ---------------------------------------------------------------------------
+// Cache in memoria con TTL: riduce le chiamate ripetute a Supabase/Edge
+// (free tier: meno egress e compute) e rende immediati i passaggi tra le
+// viste. Memorizza solo i successi (gli errori propagano), copia i valori
+// con structuredClone (i chiamanti possono mutare gli array), limite 300
+// chiavi con espulsione FIFO.
+// ---------------------------------------------------------------------------
+
+const API_TTL = {
+  stats: 5 * 60 * 1000,
+  feeds: 30 * 60 * 1000,
+  alerts: 60 * 1000,
+  stops: 10 * 60 * 1000,
+  nearby: 60 * 1000,
+  departures: 30 * 1000,
+  trip: 10 * 60 * 1000,
+  shape: 6 * 60 * 60 * 1000,
+  lines: 10 * 60 * 1000,
+  lineDetail: 30 * 60 * 1000,
+}
+const apiCache = new Map()
+
+function cacheGet(key) {
+  const entry = apiCache.get(key)
+  if (!entry) return undefined
+  if (Date.now() > entry.exp) {
+    apiCache.delete(key)
+    return undefined
+  }
+  return entry.value
+}
+
+function cacheSet(key, value, ttl) {
+  if (apiCache.size >= 300) apiCache.delete(apiCache.keys().next().value)
+  apiCache.set(key, { value, exp: Date.now() + ttl })
+}
+
+async function cached(key, ttl, loader) {
+  const hit = cacheGet(key)
+  if (hit !== undefined) return structuredClone(hit)
+  const value = await loader()
+  if (value !== undefined) cacheSet(key, structuredClone(value), ttl)
+  return structuredClone(value)
+}
+
 async function edgeFunction(name, query = '') {
   return fetchJson(`${FUNCTIONS_BASE}/${name}${query}`)
 }
@@ -262,6 +307,8 @@ function matchesOperators(row, operators) {
 }
 
 async function searchAllStops(term, limit, operators = null) {
+  const operatorKey = Array.isArray(operators) ? operators.join(',') : ''
+  return cached(`stops:${term}:${limit}:${operatorKey}`, API_TTL.stops, async () => {
   // Prova prima la RPC con il filtro lato database (search_stops v2 con
   // p_operators); se la funzione remota è ancora la versione senza il
   // parametro, ripete senza filtro e filtra qui i risultati.
@@ -306,6 +353,7 @@ async function searchAllStops(term, limit, operators = null) {
       )
     : []
   return [...dbPlaces, ...edgeOnly.map(ctmStop)]
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -438,6 +486,8 @@ export async function searchStops(q, limit = 14, operators = null) {
 // /api/stops/nearby — fermate vicine per GPS (solo database: le fermate CTM
 // non hanno coordinate nel DB e restano raggiungibili tramite la ricerca).
 export async function nearbyStops(lat, lon, radiusKm = 2, limit = 20) {
+  const key = `nearby:${lat.toFixed(3)}:${lon.toFixed(3)}:${radiusKm}:${limit}`
+  return cached(key, API_TTL.nearby, async () => {
   const rows = await rpc('nearby_stops', {
     p_latitude: lat,
     p_longitude: lon,
@@ -445,6 +495,7 @@ export async function nearbyStops(lat, lon, radiusKm = 2, limit = 20) {
     p_limit: Math.min(limit, 100),
   })
   return (Array.isArray(rows) ? rows : []).map((row) => dbStop(row, row.distance_meters))
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -475,11 +526,12 @@ export async function stopsInBbox(minLat, minLon, maxLat, maxLon, limit = 300) {
 
 // Statistiche generali della rete (RPC overview_stats).
 export async function overviewStats() {
-  return rpc('overview_stats', {})
+  return cached('stats', API_TTL.stats, () => rpc('overview_stats', {}))
 }
 
 // Stato dei feed GTFS importati (sezione Avvisi). Tabelle pubbliche in lettura.
 export async function feedsOverview() {
+  return cached('feeds', API_TTL.feeds, async () => {
   const [feeds, operators] = await Promise.all([
     restGet(
       '/feeds?select=id,feed_type,feed_version,valid_from,valid_until,last_imported_at,status,last_error,operator:operators(name,code)&order=created_at'
@@ -490,15 +542,18 @@ export async function feedsOverview() {
     feeds: Array.isArray(feeds) ? feeds : [],
     operators: Array.isArray(operators) ? operators : [],
   }
+  })
 }
 
 // Avvisi di servizio (tabella service_alerts, popolata dai feed GTFS-RT
 // quando disponibili). Nessun avviso viene mai simulato.
 export async function serviceAlerts() {
+  return cached('alerts', API_TTL.alerts, async () => {
   const rows = await restGet(
     '/service_alerts?select=id,external_id,header_text,description_text,severity,active_from,active_until,acquired_at,operator:operators(name)&order=acquired_at.desc&limit=30'
   )
   return Array.isArray(rows) ? rows : []
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -506,6 +561,8 @@ export async function serviceAlerts() {
 // ---------------------------------------------------------------------------
 
 export async function stopDepartures(stop, at = localDateTimeValue()) {
+  const depKey = `dep:${stop.feed_id || 'db'}:${stop.stop_id}:${at}`
+  return cached(depKey, API_TTL.departures, async () => {
   const serviceDate = at.slice(0, 10)
   const fromSeconds = Number(at.slice(11, 13)) * 3600 + Number(at.slice(14, 16)) * 60
 
@@ -556,6 +613,7 @@ export async function stopDepartures(stop, at = localDateTimeValue()) {
     departures,
     realtime: { available: departures.some((dep) => dep.realtime && !dep.cancelled) },
   }
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -577,6 +635,7 @@ async function resolveTripUuid(gtfsTripId) {
 }
 
 export async function tripStops(feedId, tripId) {
+  return cached(`trip:${feedId}:${tripId}`, API_TTL.trip, async () => {
   if (feedId === 'ctm') {
     const data = await edgeFunction('ctm-cache', `?trip=${encodeURIComponent(tripId)}`)
     const stops = (Array.isArray(data?.stops) ? data.stops : []).map((stop) => ({
@@ -601,28 +660,39 @@ export async function tripStops(feedId, tripId) {
     arrival: secondsToClock(stop.arrival_seconds),
   }))
   return { stops }
+  })
 }
 
 // Geometria della corsa (shapes.txt) quando il feed la fornisce.
 // Usata per disegnare il tracciato sulla mappa del viaggio selezionato.
 export async function legShape(feedId, tripId) {
   if (feedId === 'ctm') return null
+  // La geometria di una corsa cambia solo con un nuovo import del feed:
+  // TTL lungo, chiave per corsa. Il null (feed senza geometria o errore
+  // momentaneo) resta in cache solo 60 s: un errore transitorio non deve
+  // bloccare la geometria per ore.
+  const shapeKey = `shape:${feedId}:${tripId}`
+  const hit = cacheGet(shapeKey)
+  if (hit !== undefined) return structuredClone(hit)
+  let points = null
   try {
     const rows = await restGet(
       `/trips?select=shape_id,operator_id&gtfs_trip_id=eq.${encodeURIComponent(tripId)}&limit=1`
     )
     const trip = Array.isArray(rows) && rows[0] ? rows[0] : null
-    if (!trip?.shape_id) return null
-    const points = await restGet(
-      `/shapes?operator_id=eq.${trip.operator_id}&gtfs_shape_id=eq.${encodeURIComponent(
-        trip.shape_id
-      )}&order=pt_sequence&select=latitude,longitude&limit=2000`
-    )
-    if (!Array.isArray(points) || points.length < 2) return null
-    return points.map((p) => [p.latitude, p.longitude])
+    if (trip?.shape_id) {
+      const raw = await restGet(
+        `/shapes?operator_id=eq.${trip.operator_id}&gtfs_shape_id=eq.${encodeURIComponent(
+          trip.shape_id
+        )}&order=pt_sequence&select=latitude,longitude&limit=2000`
+      )
+      if (Array.isArray(raw) && raw.length >= 2) points = raw.map((p) => [p.latitude, p.longitude])
+    }
   } catch {
-    return null
+    points = null
   }
+  cacheSet(shapeKey, structuredClone(points), points ? API_TTL.shape : 60 * 1000)
+  return structuredClone(points)
 }
 
 // ---------------------------------------------------------------------------
@@ -1004,6 +1074,7 @@ export async function searchJourneys({ origin, destination, datetime, modes, max
 export async function searchLines(q, limit = 30) {
   const term = String(q || '').trim()
   if (!term) return { lines: [] }
+  return cached(`lines:${term}:${limit}`, API_TTL.lines, async () => {
   const filter = `or=${encodeURIComponent(
     `(short_name.ilike.*${term}*,long_name.ilike.*${term}*)`
   )}`
@@ -1024,9 +1095,12 @@ export async function searchLines(q, limit = 30) {
     operator_id: row.operator_id,
   }))
   return { lines }
+  })
 }
 
 export async function lineDetail(line) {
+  const lineKey = `linedetail:${line?.feed_id || ''}:${line?.route_id || line?.id || line?.gtfs_route_id || ''}`
+  return cached(lineKey, API_TTL.lineDetail, async () => {
   // Prova oggi e, se non ci sono corse attive, anche domani: alcune linee
   // non hanno servizio tutti i giorni.
   const serviceDates = [localDateString(), localDateString(new Date(Date.now() + 86400000))]
@@ -1134,6 +1208,7 @@ export async function lineDetail(line) {
     directions: [],
     service_date: serviceDates[0],
   }
+  })
 }
 
 // ---------------------------------------------------------------------------

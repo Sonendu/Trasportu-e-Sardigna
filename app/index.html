@@ -597,6 +597,10 @@
     .a11y-kbd kbd{background:var(--green-050,#eef4ef);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:inherit;font-size:calc(10.5px * var(--text-scale))}
     .route-a11y-note{margin:12px 0 0;font-size:calc(12px * var(--text-scale));color:var(--muted);line-height:1.55;border-top:1px solid var(--line);padding-top:10px}
     .route-a11y-note a{text-underline-offset:3px}
+    /* Su telefono il pulsante Accessibilità deve stare SOPRA la barra di
+       navigazione in basso: la regola mobile (riga ~535) veniva annullata da
+       quella generale definita dopo, e il pulsante copriva la voce «Salvati». */
+    @media(max-width:700px){.a11y-fab{right:12px;bottom:calc(76px + env(safe-area-inset-bottom));width:48px;height:48px;min-width:48px;padding:0;justify-content:center;gap:0}.a11y-fab span{display:none}}
   </style>
 </head>
 <body>

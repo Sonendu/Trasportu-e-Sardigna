@@ -52,8 +52,14 @@ jobs:
           ids = [f['id'] for op in data['operators'] for f in op['feeds']]
           missing = [i for i in ids if not (pathlib.Path('importer/data') / f'{i}.zip').exists()]
           for i in missing:
-              print(f'Feed non scaricato: {i}')
-          sys.exit(1 if missing else 0)
+              print(f'::warning title=Feed non scaricato {i}::il DB conserva i dati precedenti')
+          # Un feed mancante non blocca piu' gli altri: viene annotato e lo
+          # step finale «Esito» fa fallire il job. Blocca solo se mancano tutti.
+          if missing:
+              with open('importer/data/rejected.txt', 'a', encoding='utf-8') as fh:
+                  for i in missing:
+                      fh.write(f'{i}\tdownload: archivio non scaricato\n')
+          sys.exit(1 if len(missing) == len(ids) else 0)
           PY
 
       - name: Valida feed GTFS
@@ -82,4 +88,22 @@ jobs:
             echo '```'
             python -c "import json; d=json.load(open('importer/feeds.json')); [print(f['id']) for op in d['operators'] for f in op['feeds']]"
             echo '```'
+            if [ -s importer/data/rejected.txt ]; then
+              echo ""
+              echo "### Feed NON aggiornati (il DB conserva i dati precedenti)"
+              echo ""
+              echo '```'
+              cat importer/data/rejected.txt
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Esito
+        # Gli altri feed sono già stati importati: qui il job diventa rosso
+        # (e GitHub manda l'email) se qualche feed è stato scartato o è fallito.
+        if: always()
+        run: |
+          if [ -s importer/data/rejected.txt ]; then
+            echo "Feed non aggiornati:"; cat importer/data/rejected.txt
+            exit 1
+          fi

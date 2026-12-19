@@ -138,18 +138,32 @@ function stopInfo(idx: Index, i: number) {
   }
 }
 
+// CORS completo: il frontend chiama la funzione dal browser con gli header
+// apikey/authorization, quindi il browser invia prima una richiesta OPTIONS
+// (preflight). Senza Allow-Headers/Allow-Methods il browser blocca la
+// chiamata («Failed to fetch») anche se la funzione risponde 200 a curl.
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, accept',
+  'Access-Control-Max-Age': '86400',
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
+      ...CORS_HEADERS,
       'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*',
       'Cache-Control': 'public, max-age=60',
     },
   })
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS })
+  }
   const url = new URL(req.url)
   try {
     const idx = await loadIndex()

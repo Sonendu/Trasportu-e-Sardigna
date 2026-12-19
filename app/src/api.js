@@ -246,7 +246,7 @@ function dbStop(row, distanceMeters) {
       kind: 'stop',
       label: row.name,
       name: row.name,
-      subtitle: 'CTM Cagliari · orari in streaming',
+      subtitle: 'Fermata · CTM Cagliari',
       feed_id: 'ctm',
       operator_code: 'ctm',
       stop_id: row.gtfs_stop_id,
@@ -266,7 +266,7 @@ function dbStop(row, distanceMeters) {
     kind: 'stop',
     label: row.name,
     name: row.name,
-    subtitle: `${row.operator_name} · fermata nel database`,
+    subtitle: `Fermata · ${row.operator_name || 'operatore'}`,
     feed_id: 'db',
     operator_code: row.operator_code,
     stop_id: row.id,
@@ -287,7 +287,7 @@ function ctmStop(stop) {
     kind: 'stop',
     label: stop.name,
     name: stop.name,
-    subtitle: 'CTM Cagliari · orari in streaming',
+    subtitle: 'Fermata · CTM Cagliari',
     feed_id: 'ctm',
     operator_code: 'ctm',
     stop_id: stop.gtfs_stop_id,
@@ -514,7 +514,7 @@ export async function stopsInBbox(minLat, minLon, maxLat, maxLon, limit = 300) {
     kind: 'stop',
     label: row.name,
     name: row.name,
-    subtitle: `${row.operator_code ? String(row.operator_code).toUpperCase() : 'Operatore'} · fermata nel database`,
+    subtitle: `Fermata · ${row.operator_name || (row.operator_code ? String(row.operator_code).toUpperCase() : 'operatore')}`,
     feed_id: 'db',
     stop_id: row.id,
     gtfs_stop_id: row.gtfs_stop_id,
@@ -1022,9 +1022,17 @@ export async function searchJourneys({ origin, destination, datetime, modes, max
     const startIso = it.legs[0]?.departure
     const endIso = it.legs[it.legs.length - 1]?.arrival
     if (startIso && endIso) {
+      // Orari «porta a porta»: partenza e arrivo includono i tratti a piedi,
+      // così la card, il titolo dei dettagli e l'ordinamento per arrivo
+      // coincidono con la timeline (prima l'arrivo escludeva la camminata finale).
+      it.departure = startIso
+      it.arrival = endIso
       const totalMinutes = Math.max(1, Math.round((Date.parse(endIso) - Date.parse(startIso)) / 60000))
       if (totalMinutes > it.duration_minutes) it.duration_minutes = totalMinutes
     }
+    it.walk_meters_total = it.legs
+      .filter((leg) => leg.mode === 'walk')
+      .reduce((sum, leg) => sum + (Number(leg.walk_meters) || 0), 0)
   }
 
   // Tempo reale sulla prima corsa di ogni percorso (se trip_updates la copre):
@@ -1104,6 +1112,7 @@ export async function lineDetail(line) {
   // Prova oggi e, se non ci sono corse attive, anche domani: alcune linee
   // non hanno servizio tutti i giorni.
   const serviceDates = [localDateString(), localDateString(new Date(Date.now() + 86400000))]
+  let routeTrips = null
 
   for (const serviceDate of serviceDates) {
     // Servizi attivi per l'operatore della linea.
@@ -1113,19 +1122,27 @@ export async function lineDetail(line) {
       serviceIds = (Array.isArray(services) ? services : [])
         .filter((row) => row.operator_id === line.operator_id)
         .map((row) => row.gtfs_service_id)
-        .slice(0, 40)
     } catch {
       serviceIds = []
     }
 
+    // Prima si passavano solo i primi 40 service_id nella query: CTM (50),
+    // Trenitalia (~220) e ATP Nuoro (~240) ne hanno molti di più in un giorno,
+    // quindi per tante linee non risultava nessuna corsa («Dettagli delle
+    // direzioni non disponibili»). Ora si leggono le corse della linea (max
+    // ~720 per linea nei feed attuali) e si filtrano qui per servizio attivo.
     let trips = []
     if (serviceIds.length) {
-      const rows = await restGet(
-        `/trips?select=id,gtfs_trip_id,gtfs_service_id,direction_id,headsign,shape_id,operator_id&route_id=eq.${
-          line.route_id
-        }&gtfs_service_id=in.${quotedList(serviceIds)}&limit=400`
-      )
-      trips = Array.isArray(rows) ? rows : []
+      const active = new Set(serviceIds)
+      if (!routeTrips) {
+        const rows = await restGet(
+          `/trips?select=id,gtfs_trip_id,gtfs_service_id,direction_id,headsign,shape_id,operator_id&route_id=eq.${
+            line.route_id
+          }&limit=3000`
+        )
+        routeTrips = Array.isArray(rows) ? rows : []
+      }
+      trips = routeTrips.filter((trip) => active.has(trip.gtfs_service_id))
     }
     if (!trips.length) continue
 

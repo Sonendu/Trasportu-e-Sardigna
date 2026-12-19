@@ -330,6 +330,7 @@ def main():
 
     load_env()
     conn = db_connection()
+    failed = []
     try:
         for operator, feed in iter_feed_entries():
             if args.feed and feed["id"] != args.feed:
@@ -346,8 +347,19 @@ def main():
                 import_feed(conn, operator, feed, zip_path)
             except Exception as exc:  # noqa: BLE001
                 log(f"  ERRORE importazione: {exc}")
+                failed.append((feed["id"], str(exc).splitlines()[0][:300] if str(exc) else type(exc).__name__))
     finally:
         conn.close()
+
+    # Prima un errore di importazione veniva solo scritto nel log e il job
+    # risultava verde: ora il feed fallito finisce in rejected.txt e lo step
+    # finale del workflow segnala il problema (gli altri feed restano importati).
+    if failed:
+        with open(DATA_DIR / "rejected.txt", "a", encoding="utf-8") as fh:
+            for feed_id, reason in failed:
+                fh.write(f"{feed_id}\timportazione: {reason}\n")
+        for feed_id, reason in failed:
+            print(f"::warning title=Import fallito {feed_id}::{reason}")
 
 
 if __name__ == "__main__":

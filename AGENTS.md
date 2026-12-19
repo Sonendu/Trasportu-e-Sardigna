@@ -35,7 +35,7 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
 - Dati: Supabase Postgres/PostGIS (ref `jayhcjuufgmtxrtpxwop`). 7 feed GTFS
   importati daily da GitHub Actions `import-feeds` (ore 05:00 CET) con gate
   scaricamenti + validazione + controllo finestra validità (feed scaduto
-  BLOCCA l'import, override `--allow-expired`).
+  scartato da solo, override `--allow-expired`).
 - **CTM è completa nel DB e nel routing** (stop_id GTFS vs db_stop_id uuid:
   in api.js `dbStop`/`resolvePointForRouting`); tabellone partenze CTM resta
   via Edge `ctm-cache` (test di parità da fare).
@@ -64,9 +64,11 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
 - `main.js`: righe singole lunghissime (grep con `cut -c1-N` per leggerle).
 - Il dominio trasportuesardigna.it era bloccato (503/CNAME): RISOLTO il
   15/12/2026. Se rifa capolino: pannello DNS Cloudflare.
-- ARST/ATP/ASPO/linee finiscono il 31/12/2026: dal 18/12 la pipeline
-  segnala «in scadenza» (warning). Trenitalia valido fino 12/06/2027,
-  CTM fino 31/01/2027.
+- Scadenze feed (log 18/12): ASPO Olbia 31/12/2026 (unico in scadenza),
+  CTM 31/01/2027, Trenitalia 12/06/2027, ATP Nuoro 31/12/2027, ARST senza
+  data fine. Dal §25 un feed scaduto viene SCARTATO da solo (gli altri si
+  importano, job rosso + elenco nel Report): non blocca più tutta la pipeline.
+- `ctm-cache` va testata DAL BROWSER (preflight CORS): curl non basta (§25).
 - `import_ctm_stops.py` è uno strumento MANUALE legacy (il feed CTM è
   importato per intero dalla pipeline).
 - OTP2: RIMANDATO (decisione salvata in `docs/OTP2_FUTURO.md` del repo).

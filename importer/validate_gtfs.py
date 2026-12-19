@@ -9,7 +9,12 @@ Controlli (guide §4.4):
   3. colonne obbligatorie e riferimenti tra file;
   4. coordinate e orari;
   5. validità temporale (feed_info, se presente);
-  6. finestra di servizio: un feed scaduto BLOCCA l'import (override: --allow-expired).
+  6. finestra di servizio: un feed scaduto NON viene importato (override: --allow-expired).
+
+Un feed non valido viene messo da parte (archivio rinominato in .rejected) e
+scritto in data/rejected.txt: gli altri feed vengono importati comunque e il
+DB conserva i dati precedenti dell'operatore scartato. Lo step finale del
+workflow fa fallire il job se ci sono feed scartati, così arriva l'avviso.
 """
 import argparse
 import zipfile
@@ -143,6 +148,8 @@ def main():
 
     load_env()
     ok_all = True
+    checked = 0
+    rejected = []
     for operator, feed in iter_feed_entries():
         if args.feed and feed["id"] != args.feed:
             continue
@@ -156,7 +163,10 @@ def main():
         except zipfile.BadZipFile:
             log(f"  ERRORE: ZIP illeggibile")
             ok_all = False
+            rejected.append((feed["id"], "ZIP illeggibile"))
+            zip_path.rename(zip_path.with_suffix(".zip.rejected"))
             continue
+        checked += 1
         if report.get("service_end_date"):
             log(f"  ultima data di servizio: {report['service_end_date']}")
         for name, count in report["files"].items():
@@ -172,7 +182,20 @@ def main():
             ok_all = False
             for error in report["errors"]:
                 log(f"  ERRORE: {error}")
-    raise SystemExit(0 if ok_all else 1)
+            # Messo da parte: import_gtfs.py salta gli archivi mancanti, quindi
+            # questo feed non viene importato e gli altri proseguono.
+            rejected.append((feed["id"], "; ".join(report["errors"])))
+            zip_path.rename(zip_path.with_suffix(".zip.rejected"))
+
+    if rejected:
+        with open(DATA_DIR / "rejected.txt", "a", encoding="utf-8") as fh:
+            for feed_id, reason in rejected:
+                fh.write(f"{feed_id}\tvalidazione: {reason}\n")
+        for feed_id, reason in rejected:
+            print(f"::warning title=Feed scartato {feed_id}::{reason}")
+    # Esce con errore solo se NESSUN feed è valido (niente da importare); i
+    # feed scartati fanno fallire il job nello step finale «Esito».
+    raise SystemExit(1 if checked and len(rejected) >= checked else 0)
 
 
 if __name__ == "__main__":

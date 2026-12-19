@@ -146,7 +146,7 @@ export function initContinente({ announce } = {}) {
     visible: false,
     city: store.get('ct-city', CITIES[0].id),
     meta: null,
-    tab: 'stops',
+    tab: 'trip',
     stop: null,
     board: null,
     sort: store.get('ct-sort', 'line'),
@@ -245,6 +245,7 @@ export function initContinente({ announce } = {}) {
       $id(`ctPanel-${t.dataset.ctTab}`).hidden = !on
       if (on && focus) t.focus()
     }
+    if (name === 'trip' && plan.map) setTimeout(() => plan.map.invalidateSize(), 60)
     if (name === 'stops') ensureStopsMap()
     if (name === 'lines') loadLines()
     if (name === 'map') ensureBigMap()
@@ -449,10 +450,10 @@ export function initContinente({ announce } = {}) {
   })
 
   // --- tabellone --------------------------------------------------------------
-  async function selectStop(s) {
+  async function selectStop(s, opts = {}) {
     st.stop = { id: s.id, name: s.name, code: s.code, lat: s.lat, lon: s.lon }
     store.set(`ct-last-${st.city}`, st.stop)
-    if (st.tab !== 'stops') selectTab('stops')
+    if (!opts.quiet && st.tab !== 'stops') selectTab('stops')
     input.value = s.name
     root.querySelectorAll('.ct-stop').forEach((c) => c.removeAttribute('aria-current'))
     $id('ctBoardTitle').textContent = s.name
@@ -463,7 +464,7 @@ export function initContinente({ announce } = {}) {
     const map = ensureStopsMap()
     if (map && s.lat != null) map.setView([s.lat, s.lon], Math.max(map.getZoom(), 16), { animate: !reduceMotion })
     await loadBoard()
-    if (window.innerWidth < 880) $id('ctBoard').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+    if (!opts.quiet && window.innerWidth < 880) $id('ctBoard').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
   }
 
   async function loadBoard(silent = false) {
@@ -706,6 +707,285 @@ export function initContinente({ announce } = {}) {
     if (here) here.scrollIntoView({ block: 'center' })
   }
 
+  // --- viaggio da A a B --------------------------------------------------------
+  const plan = { from: null, to: null, when: 'now', result: null, selected: 0, map: null, layers: [], ctl: null }
+  const fromIn = $id('ctFrom'), toIn = $id('ctTo'), whenIn = $id('ctWhen')
+  const MY_POS = { label: 'La mia posizione', kind: 'mypos' }
+
+  function placeInput(input, box, side) {
+    let timerStops = 0, timerGeo = 0, idx = -1, items = []
+    const close = () => { box.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); idx = -1 }
+    const choose = (p) => { plan[side] = p; input.value = p.label; close() }
+    function render(stops, places, pendingGeo) {
+      items = [MY_POS, ...stops.map((s) => ({ label: s.name, sub: `Fermata${s.code ? ` · palina ${s.code}` : ''}${s.lines?.length ? ` · ${s.lines.slice(0, 6).map((l) => l.short).join(' ')}` : ''}`, lat: s.lat, lon: s.lon, kind: 'stop' })), ...places.map((p) => ({ label: p.label, sub: p.subtitle || 'Indirizzo', lat: p.lat, lon: p.lon, kind: 'place' }))]
+      box.replaceChildren()
+      items.forEach((it, i) => {
+        const b = el('button', 'suggestion')
+        b.type = 'button'
+        b.id = `${box.id}-${i}`
+        b.setAttribute('role', 'option')
+        b.append(el('strong', '', it.kind === 'mypos' ? '📍 La mia posizione' : it.label), el('span', '', it.kind === 'mypos' ? 'Usa la posizione del telefono' : it.sub))
+        b.addEventListener('mousedown', (e) => e.preventDefault())
+        b.addEventListener('click', () => choose(it))
+        box.append(b)
+      })
+      if (pendingGeo) box.append(el('div', 'suggestion-pending', 'Cerco anche indirizzi e luoghi…'))
+      box.hidden = false
+      input.setAttribute('aria-expanded', 'true')
+    }
+    input.addEventListener('focus', () => { if (!input.value.trim()) render([], [], false) })
+    input.addEventListener('input', () => {
+      plan[side] = null
+      clearTimeout(timerStops); clearTimeout(timerGeo)
+      const q = input.value.trim()
+      if (q.length < 2) { render([], [], false); return }
+      let stops = []
+      timerStops = setTimeout(async () => {
+        try { stops = (await api.search(st.city, q)).slice(0, 6) } catch { stops = [] }
+        if (input.value.trim() === q) render(stops, [], q.length >= 4)
+      }, 200)
+      if (q.length >= 4) {
+        timerGeo = setTimeout(async () => {
+          const places = await api.geocode(st.city, q).catch(() => [])
+          if (input.value.trim() === q) render(stops, places, false)
+        }, 750)
+      }
+    })
+    input.addEventListener('keydown', (e) => {
+      if (box.hidden) return
+      const els = [...box.querySelectorAll('.suggestion')]
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        idx = (idx + (e.key === 'ArrowDown' ? 1 : -1) + els.length) % els.length
+        els.forEach((x, i) => x.setAttribute('aria-selected', String(i === idx)))
+        if (els[idx]) input.setAttribute('aria-activedescendant', els[idx].id)
+      } else if (e.key === 'Enter' && idx >= 0 && items[idx]) { e.preventDefault(); choose(items[idx]) }
+      else if (e.key === 'Escape') close()
+    })
+    input.addEventListener('blur', () => setTimeout(close, 150))
+  }
+  placeInput(fromIn, $id('ctFromOptions'), 'from')
+  placeInput(toIn, $id('ctToOptions'), 'to')
+  $id('ctSwap').addEventListener('click', () => {
+    ;[plan.from, plan.to] = [plan.to, plan.from]
+    ;[fromIn.value, toIn.value] = [toIn.value, fromIn.value]
+  })
+  root.querySelectorAll('[data-ct-when]').forEach((b) => b.addEventListener('click', () => {
+    plan.when = b.dataset.ctWhen
+    root.querySelectorAll('[data-ct-when]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)))
+    whenIn.hidden = plan.when !== 'at'
+    if (plan.when === 'at' && !whenIn.value) {
+      const d = new Date(Date.now() + 15 * 60000)
+      const pad = (n) => String(n).padStart(2, '0')
+      whenIn.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+    }
+  }))
+
+  function locate() {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) return reject(new Error('Posizione non disponibile su questo dispositivo.'))
+      navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+        () => reject(new Error('Non è stato possibile leggere la posizione: scrivi un indirizzo o una fermata.')),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
+    })
+  }
+
+  async function resolvePoint(side, input) {
+    let p = plan[side]
+    if (!p && input.value.trim()) {
+      // testo scritto senza scegliere: prima fermata o indirizzo che corrisponde
+      const q = input.value.trim()
+      const stops = await api.search(st.city, q).catch(() => [])
+      if (stops[0]) p = { label: stops[0].name, lat: stops[0].lat, lon: stops[0].lon, kind: 'stop' }
+      else {
+        const places = await api.geocode(st.city, q).catch(() => [])
+        if (places[0]) p = { label: places[0].label, lat: places[0].lat, lon: places[0].lon, kind: 'place' }
+      }
+      if (p) { plan[side] = p; input.value = p.label }
+    }
+    if (!p) throw new Error(side === 'from' ? 'Scegli da dove parti.' : 'Scegli dove vuoi arrivare.')
+    if (p.kind === 'mypos') {
+      const pos = await locate()
+      const c = cityCfg()
+      if (haversine(pos.lat, pos.lon, c.center[0], c.center[1]) > 40000) throw new Error(`Sei lontano da ${c.name}: scegli un punto di partenza in città.`)
+      return { ...p, ...pos }
+    }
+    return p
+  }
+
+  async function runPlan(silent = false) {
+    const err = $id('ctPlanError'), go = $id('ctPlanGo')
+    err.textContent = ''
+    let from, to
+    try {
+      from = await resolvePoint('from', fromIn)
+      to = await resolvePoint('to', toIn)
+    } catch (e) { if (!silent) err.textContent = e.message; return }
+    let time = nowS()
+    if (plan.when === 'at' && whenIn.value) time = Math.floor(new Date(whenIn.value).getTime() / 1000)
+    if (!silent) {
+      go.disabled = true
+      go.textContent = 'Cerco…'
+      $id('ctPlanResults').replaceChildren(el('p', 'ct-meta', 'Calcolo i percorsi…'))
+    }
+    try {
+      const res = await api.plan(st.city, from, to, time)
+      plan.result = { ...res, fromLabel: from.label, toLabel: to.label }
+      if (!silent) plan.selected = 0
+      renderPlan()
+      rtStatusText(res.realtime)
+      if (!silent) say(`${res.itineraries.length} soluzioni trovate.`)
+    } catch (e) {
+      if (!silent) $id('ctPlanResults').replaceChildren(el('div', 'error-box', e.message))
+    } finally {
+      go.disabled = false
+      go.textContent = 'Cerca percorso'
+    }
+  }
+  $id('ctPlanForm').addEventListener('submit', (e) => { e.preventDefault(); runPlan() })
+
+  const walkIcon = () => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round')
+    s.innerHTML = '<circle cx="13" cy="4" r="2"/><path d="m9 20 3-6 3 3v5M7 12l3-4 4 1 3 4M10 8l-2 6"/>'
+    return s
+  }
+  const mins = (s) => `${Math.max(1, Math.round(s / 60))} min`
+  const legTime = (leg, which) => {
+    const sched = which === 'dep' ? leg.departure : leg.arrival
+    const live = which === 'dep' ? leg.departure_live : leg.arrival_live
+    return { sched, live, when: live ?? sched }
+  }
+
+  function renderPlan() {
+    const r = plan.result
+    const box = $id('ctPlanResults')
+    box.replaceChildren()
+    const its = r.itineraries || []
+    $id('ctPlanMeta').textContent = `${r.fromLabel} → ${r.toLabel}`
+    if (r.walk_only && r.walk_only.distance_m <= 1200) {
+      const w = el('div', 'ct-meta')
+      w.textContent = `A piedi: ${r.walk_only.distance_m} m, circa ${mins(r.walk_only.duration_s)}.`
+      box.append(w)
+    }
+    if (!its.length) {
+      box.append(el('div', 'empty-state', r.no_stops_nearby
+        ? 'Non ci sono fermate di bus, tram o metro entro 900 m dalla partenza o dall\u2019arrivo.'
+        : 'Nessun percorso trovato a quest\u2019ora con bus, tram e metro (fino a 3 cambi). Prova un altro orario.'))
+      $id('ctPlanDetail').hidden = true
+      return
+    }
+    its.forEach((it, i) => {
+      const card = el('button', 'ct-itin')
+      card.type = 'button'
+      card.setAttribute('aria-current', String(i === plan.selected))
+      const top = el('div', 'ct-itin-top')
+      top.append(el('strong', '', `${clock(it.departure)} → ${clock(it.arrival)}`), el('span', 'dur', mins(it.duration_s)))
+      const chain = el('div', 'ct-itin-chain')
+      const transit = it.legs.filter((l) => l.mode === 'transit')
+      it.legs.forEach((l, j) => {
+        if (l.mode === 'walk') {
+          if (!l.distance_m) return
+          const w = el('span', 'ct-walk'); w.append(walkIcon(), document.createTextNode(String(Math.round(l.distance_m)) + ' m')); chain.append(w)
+        } else chain.append(lineBadge(l.route))
+        if (j < it.legs.length - 1 && (l.mode === 'transit' || l.distance_m)) chain.append(el('span', 'sep', '›'))
+      })
+      if (chain.lastChild?.classList?.contains('sep')) chain.lastChild.remove()
+      const foot = el('div', 'ct-itin-foot')
+      const first = transit[0]
+      const t = timeInfo({ status: first.status === 'live' && first.departure_live ? 'live' : 'scheduled', expected: first.departure_live, scheduled: first.departure })
+      const tt = el('span', `ct-time ${t.cls}`)
+      if (t.live) tt.append(liveIcon())
+      tt.append(document.createTextNode(t.live ? t.text : clock(first.departure)))
+      foot.append(document.createTextNode(`${modeName(first.route.mode)} ${first.route.short} da ${first.from.name}`), tt)
+      const occ = occupancyEl(first.occupancy)
+      if (occ) foot.append(occ)
+      foot.append(document.createTextNode(` · ${it.transfers === 0 ? 'diretto' : `${it.transfers} ${it.transfers === 1 ? 'cambio' : 'cambi'}`} · a piedi ${Math.round(it.walk_m)} m`))
+      card.append(top, chain, foot)
+      card.setAttribute('aria-label', `Partenza ${clock(it.departure)}, arrivo ${clock(it.arrival)}, ${mins(it.duration_s)}, ${transit.map((l) => `${modeName(l.route.mode)} ${l.route.short}`).join(', ')}. Apri il dettaglio`)
+      card.addEventListener('click', () => { plan.selected = i; renderPlan(); if (window.innerWidth < 880) $id('ctPlanDetail').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }) })
+      box.append(card)
+    })
+    renderItinerary(its[Math.min(plan.selected, its.length - 1)])
+  }
+
+  function renderItinerary(it) {
+    const det = $id('ctPlanDetail')
+    det.hidden = false
+    $id('ctPlanDetailTitle').textContent = `${clock(it.departure)} → ${clock(it.arrival)} · ${mins(it.duration_s)}`
+    $id('ctPlanDetailSub').textContent = `${it.transfers === 0 ? 'Senza cambi' : `${it.transfers} ${it.transfers === 1 ? 'cambio' : 'cambi'}`} · a piedi ${Math.round(it.walk_m)} m${it.live ? ' · in verde gli orari in tempo reale' : ''}`
+    const ol = $id('ctPlanLegs')
+    ol.replaceChildren()
+    for (const l of it.legs) {
+      const li = el('li', l.mode === 'walk' ? 'walk' : 'transit')
+      const color = l.mode === 'transit' ? (l.route.color || ({ tram: '#d96d0e', metro: '#b11c2e' }[l.route.mode] || '#1c4f9c')) : null
+      if (color) li.style.setProperty('--leg-color', color)
+      li.append(el('span', 'node'))
+      const head = el('div', 'leg-head')
+      if (l.mode === 'walk') {
+        if (!l.distance_m && !l.transfer) continue
+        head.append(el('span', 'leg-time', clock(l.start)), el('span', 'leg-place', l.from.name))
+        const info = el('div', 'leg-info')
+        info.append(walkIcon(), document.createTextNode(l.distance_m ? `A piedi ${Math.round(l.distance_m)} m, circa ${mins(l.end - l.start)}${l.to.name !== 'Arrivo' ? ` fino a ${l.to.name}` : ''}` : `Cambio a ${l.to.name}`))
+        li.append(head, info)
+      } else {
+        const d = legTime(l, 'dep'), a = legTime(l, 'arr')
+        const ti = el('span', `leg-time ct-time ${l.departure_live ? 'is-live' : 'is-scheduled'}`)
+        if (l.departure_live) ti.append(liveIcon())
+        ti.append(document.createTextNode(clock(d.when)))
+        head.append(ti, el('span', 'leg-place', `${l.from.name}${l.from.code ? ` (${l.from.code})` : ''}`))
+        const info = el('div', 'leg-info')
+        info.append(lineBadge(l.route), document.createTextNode(`→ ${l.headsign}`))
+        const occ = occupancyEl(l.occupancy)
+        if (occ) info.append(occ)
+        const info2 = el('div', 'leg-info')
+        const at = el('span', `ct-time ${l.arrival_live ? 'is-live' : 'is-scheduled'}`, clock(a.when))
+        info2.append(document.createTextNode(`${l.num_stops} ${l.num_stops === 1 ? 'fermata' : 'fermate'} · scendi a ${l.to.name} alle`), at)
+        if (l.departure_live && Math.abs(l.delay_s || 0) >= 60) info2.append(document.createTextNode(`(${l.delay_s > 0 ? 'ritardo' : 'anticipo'} ${Math.round(Math.abs(l.delay_s) / 60)} min)`))
+        const dd = el('details')
+        dd.append(el('summary', '', 'Mostra le fermate'))
+        const sl = el('ol')
+        l.stops.forEach((s) => sl.append(el('li', '', `${clock(s.time)} · ${s.name}`)))
+        dd.append(sl)
+        li.append(head, info, info2, dd)
+      }
+      ol.append(li)
+    }
+    const end = el('li', 'walk')
+    end.append(el('span', 'node'))
+    const h = el('div', 'leg-head')
+    h.append(el('span', 'leg-time', clock(it.arrival)), el('span', 'leg-place', `Arrivo · ${plan.result.toLabel}`))
+    end.append(h)
+    ol.append(end)
+    // mappa
+    if (!plan.map) plan.map = makeMap('ctPlanMap', cityCfg().center, 13)
+    const map = plan.map
+    if (!map) return
+    for (const x of plan.layers) map.removeLayer(x)
+    plan.layers = []
+    const pts = []
+    for (const l of it.legs) {
+      if (l.mode === 'walk') {
+        if (!l.distance_m) continue
+        const line = [[l.from.lat, l.from.lon], [l.to.lat, l.to.lon]]
+        plan.layers.push(L.polyline(line, { color: '#6b7480', weight: 4, dashArray: '4 8' }).addTo(map))
+        pts.push(...line)
+      } else {
+        const color = l.route.color || ({ tram: '#d96d0e', metro: '#b11c2e' }[l.route.mode] || '#1c4f9c')
+        const line = l.stops.map((s) => [s.lat, s.lon])
+        plan.layers.push(L.polyline(line, { color, weight: 6, opacity: .85 }).addTo(map))
+        plan.layers.push(L.marker(line[0], { icon: stopIcon(color), title: l.from.name }).addTo(map).bindPopup(`<strong>${esc(l.from.name)}</strong><br>${esc(modeName(l.route.mode))} ${esc(l.route.short)} alle ${esc(clock(l.departure_live ?? l.departure))}`))
+        plan.layers.push(L.marker(line[line.length - 1], { icon: stopIcon(color), title: l.to.name }).addTo(map))
+        pts.push(...line)
+      }
+    }
+    const r = plan.result
+    plan.layers.push(L.circleMarker([r.from.lat, r.from.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#173d32', fillOpacity: 1 }).addTo(map).bindPopup('Partenza'))
+    plan.layers.push(L.circleMarker([r.to.lat, r.to.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#b42318', fillOpacity: 1 }).addTo(map).bindPopup('Arrivo'))
+    pts.push([r.from.lat, r.from.lon], [r.to.lat, r.to.lon])
+    setTimeout(() => { map.invalidateSize(); map.fitBounds(pts, { padding: [20, 20] }) }, 50)
+  }
+
   // --- linee -------------------------------------------------------------------
   const lineInput = $id('ctLineInput')
   async function loadLines() {
@@ -927,8 +1207,9 @@ export function initContinente({ announce } = {}) {
     const visible = () => st.visible && !document.hidden
     // attese: ogni 20 s; il testo «N min» si ricalcola ogni 15 s senza rete
     st.timers.board = setInterval(() => { if (visible() && st.stop) loadBoard(true) }, 20000)
-    st.timers.tick = setInterval(() => { if (visible()) { if (st.tab === 'stops') renderBoard(); if (st.trip?.data) renderTrip() } }, 15000)
+    st.timers.tick = setInterval(() => { if (visible()) { if (st.tab === 'stops') renderBoard(); if (st.tab === 'trip' && plan.result) renderPlan(); if (st.trip?.data) renderTrip() } }, 15000)
     st.timers.trip = setInterval(() => { if (visible() && tripDialog.open) loadTrip() }, 20000)
+    if (st.tab === 'trip') st.timers.plan = setInterval(() => { if (visible() && plan.result && plan.when === 'now') runPlan(true) }, 30000)
     if (st.tab === 'map') st.timers.map = setInterval(() => { if (visible()) loadBigMap() }, 15000)
     if (st.tab === 'lines') st.timers.line = setInterval(() => { if (visible() && st.line) openLine(st.line.route.id, true) }, 20000)
   }
@@ -944,7 +1225,7 @@ export function initContinente({ announce } = {}) {
     renderFavorites()
     loadMeta()
     const last = store.get(`ct-last-${st.city}`, null)
-    if (last?.id) selectStop(last)
+    if (last?.id) selectStop(last, { quiet: true })
   }
 
   return {

@@ -511,6 +511,27 @@ function fetchGeoTerm(term, key) {
   return run()
 }
 
+// «Viaggia in continente»: indirizzi dentro il riquadro di una città (es. Roma).
+// Stessa coda/limite di Nominatim di geocodePlaces (max 1 richiesta/s, cache).
+const cityGeoCache = new Map()
+export async function geocodeInCity(term, viewbox) {
+  const key = `${viewbox}|${term.trim().toLowerCase()}`
+  if (term.trim().length < 4) return []
+  const cached = cityGeoCache.get(key)
+  if (cached && Date.now() - cached.at < GEO_TTL_MS) return cached.places
+  try {
+    const rows = await nominatim({ q: term, viewbox, bounded: '1', limit: '6' })
+    const places = rows.map((row) => {
+      const p = geoPlace(row)
+      return { label: p.label, subtitle: String(p.subtitle || p.kind || '').replace(/ · Sardegna$/, ''), lat: Number(row.lat), lon: Number(row.lon) }
+    }).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon))
+    cityGeoCache.set(key, { at: Date.now(), places })
+    return places
+  } catch {
+    return []
+  }
+}
+
 async function geocodePlaces(term) {
   const key = term.trim().toLowerCase()
   if (key.length < 3) return []

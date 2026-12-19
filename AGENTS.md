@@ -44,10 +44,10 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
   solo con fonte autorizzata). BusOne Proxy: NON attivare senza accordo.
 - **Viaggia in continente** (`#continente`, Roma): indice orari fuori DB (release
   GitHub `continente-roma`, workflow `continente-index`) + Edge `continente` con
-  GTFS-RT di Roma Mobilità. Dettagli: `docs/CONTINENTE.md`. Colori orari su tutto
+  GTFS-RT di Roma Mobilità; viaggio A→B con `op=plan` (`router.ts`). Dettagli: `docs/CONTINENTE.md`. Colori orari su tutto
   il sito: verde = live, grigio = programmato (variabili `--time-live/--time-sched`).
 - Nominatim: cache/coda già conformi alla policy (max 1 req/s, viewbox
-  Sardegna): NON aggiungere chiamate fuori da `geocodePlaces`.
+  Sardegna): NON aggiungere chiamate fuori da `geocodePlaces` e `geocodeInCity` (stessa coda).
 - Orari: Europe/Rome, mai troncare >24h (etichetta «+1»).
 - Preferiti richiedono account (`saveGuard`).
 

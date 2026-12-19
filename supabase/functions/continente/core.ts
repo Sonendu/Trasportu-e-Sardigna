@@ -832,3 +832,15 @@ export function meta(ix: CityIndex, rt: Realtime | null, now: number) {
     realtime: rt?.status(now) ?? null,
   }
 }
+
+// ---------------------------------------------------------------------------
+// Funzioni condivise con router.ts (calcolo del viaggio)
+// ---------------------------------------------------------------------------
+
+export const todayIndex = (ix: CityIndex, epoch: number) => todayIdx(ix, epoch)
+export const dayAt = (ix: CityIndex, idx: number) => dayInfo(ix, idx)
+export const tripActive = (ix: CityIndex, trip: number, dayIdx: number) => active(ix, trip, dayIdx)
+export const headsignFor = (ix: CityIndex, p: number) => headsignOf(ix, p)
+export function liveForTrip(ix: CityIndex, rt: Realtime | null, tripId: string, p: number, pr: number, pos: number, scheduled: number, day: Day, rtOk: boolean) {
+  return liveFor(ix, rt?.state.tuByTrip.get(tripId), p, pr, pos, scheduled, day, rtOk)
+}

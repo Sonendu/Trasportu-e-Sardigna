@@ -11,7 +11,8 @@ Sezione del sito (`#continente`) per le città fuori dalla Sardegna. Per ora: **
 | Indice orari | `importer/build_city_index.py` | riduce il GTFS a percorsi + profili orari (qualche MB); finestra di 31 giorni da ieri |
 | Pubblicazione indice | `.github/workflows/continente-index.yml` | ogni notte 03:20 UTC; asset `roma-index.bin.gz` della release `continente-roma` (serve repo pubblico) |
 | Edge Function | `supabase/functions/continente/` | carica l'indice in memoria, legge il realtime (cache 20 s), espone `?city=roma&op=…` |
-| Interfaccia | `app/src/continente.js`, `continente-api.js`, sezione `screen-continente` in `index.html` | fermate, tabellone, corsa, linee, mappa mezzi, avvisi |
+| Calcolo viaggio | `supabase/functions/continente/router.ts` | RAPTOR da A a B (`op=plan&from=lat,lon&to=lat,lon[&time=epoch]`), fino a 3 cambi, a piedi ≤ 900 m verso le fermate e ≤ 350 m nei cambi |
+| Interfaccia | `app/src/continente.js`, `continente-api.js`, sezione `screen-continente` in `index.html` | scheda Viaggio (A→B), fermate, tabellone, corsa, linee, mappa mezzi, avvisi |
 
 **Niente dati nel database** (budget 300 MB): l'orario di Roma vive nell'indice, il tempo
 reale arriva direttamente dal gestore.
@@ -46,8 +47,13 @@ npx supabase functions deploy continente --project-ref jayhcjuufgmtxrtpxwop
 
 ## Da sapere
 
-- La pianificazione del viaggio (da A a B) per Roma non c'è ancora: solo fermate, linee,
-  mappa e avvisi.
-- Il formato reale del feed TripUpdates di Roma non è stato verificato da questa
-  sessione (rete bloccata): dopo il primo deploy controllare `?op=meta` (campo
-  `realtime`) e un tabellone di una fermata centrale.
+- Viaggio A→B: si parte dall'orario programmato; per le corse seguite dal gestore il
+  calcolo usa già i ritardi/anticipi live (una coincidenza persa per un anticipo non
+  viene proposta). Le tratte con previsione live sono in verde.
+- Indirizzi nella scheda Viaggio: `geocodeInCity` in `app/src/api.js` (Nominatim, stessa
+  coda da 1 richiesta/s di `geocodePlaces`, riquadro della città); le fermate si cercano
+  nell'indice (`op=search`).
+- Il feed di Roma non contiene Roma-Lido, ferrovie regionali né linee FL: il calcolo non
+  le usa finché non arriva una fonte che le includa.
+- Il feed TripUpdates di Roma è stato verificato dal vivo (previsioni e affollamento
+  presenti; feed Alerts a volte vuoto).

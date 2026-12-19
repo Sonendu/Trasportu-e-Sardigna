@@ -2,6 +2,7 @@
 // (orari compatti + tempo reale del gestore). Nessun dato nel database.
 
 import { FUNCTIONS_BASE, ANON_KEY } from './config.js'
+import { geocodeInCity } from './api.js'
 
 // Città disponibili. Per aggiungerne una: voce qui + importer/continente.json
 // + CITIES nell'Edge Function.
@@ -12,6 +13,7 @@ export const CITIES = [
     region: 'Lazio',
     operators: 'ATAC · Roma TPL · Metro',
     center: [41.8986, 12.4769],
+    viewbox: '12.20,42.10,12.75,41.65', // lon sx, lat alto, lon dx, lat basso (indirizzi)
     source: { name: 'Roma Servizi per la Mobilità', url: 'https://romamobilita.it/it/tecnologie/open-data' },
   },
 ]
@@ -47,4 +49,6 @@ export const continenteApi = {
   line: (city, id) => call(city, 'line', { id }),
   vehiclesInBounds: (city, bounds) => call(city, 'vehicles', { bbox: bboxOf(bounds) }),
   alerts: (city) => call(city, 'alerts'),
+  plan: (city, from, to, time) => call(city, 'plan', { from: `${from.lat.toFixed(6)},${from.lon.toFixed(6)}`, to: `${to.lat.toFixed(6)},${to.lon.toFixed(6)}`, time }),
+  geocode: (city, term) => geocodeInCity(term, (CITIES.find((c) => c.id === city) || CITIES[0]).viewbox),
 }

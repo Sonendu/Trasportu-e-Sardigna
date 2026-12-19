@@ -17,6 +17,7 @@
 //   line&id=<route_id>                     percorso per direzione + mezzi live
 //   vehicles&bbox=...                      mezzi live nel riquadro
 //   alerts                                 avvisi del gestore
+//   plan&from=lat,lon&to=lat,lon[&time=epoch] soluzioni di viaggio da A a B
 //
 // Deploy: npx supabase functions deploy continente --project-ref jayhcjuufgmtxrtpxwop
 
@@ -25,6 +26,7 @@ import {
   stopBoard, stopsInBbox, tripDetail, vehiclesInBbox,
 } from './core.ts'
 import type { CityIndex } from './core.ts'
+import { plan } from './router.ts'
 
 const CITIES = ['roma']
 const INDEX_URL = (city: string) =>
@@ -157,6 +159,14 @@ Deno.serve(async (req) => {
         if (!b) return json({ error: 'bbox non valido o troppo grande' }, 400)
         await rt.refresh(['vehicle_positions', 'trip_updates'])
         return json({ vehicles: vehiclesInBbox(ix, rt, b, now), realtime: rt.status(now) })
+      }
+      case 'plan': {
+        const f = (q.get('from') ?? '').split(',').map(Number), t = (q.get('to') ?? '').split(',').map(Number)
+        if (f.length !== 2 || t.length !== 2 || [...f, ...t].some((x) => !Number.isFinite(x))) return json({ error: 'partenza e arrivo obbligatori (lat,lon)' }, 400)
+        const time = Number(q.get('time')) || now
+        if (Math.abs(time - now) > 7 * 86400) return json({ error: 'si possono cercare viaggi solo nei prossimi 7 giorni' }, 400)
+        await rt.refresh(['trip_updates', 'vehicle_positions'])
+        return json(plan(ix, rt, { fromLat: f[0], fromLon: f[1], toLat: t[0], toLon: t[1], time }))
       }
       case 'alerts':
         await rt.refresh(['alerts'])

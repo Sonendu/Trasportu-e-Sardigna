@@ -739,6 +739,45 @@
     .ct-trip-stops .ct-tt s{color:var(--muted);font-weight:600;margin-right:5px;font-size:.85em}
     .ct-source{margin:18px 0 0;font-size:calc(11.5px * var(--text-scale));color:var(--muted)}
     .ct-source a{color:inherit}
+    .ct-plan-form{margin-top:12px}
+    .ct-plan-points{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+    .ct-swap{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;margin-bottom:2px}
+    .ct-swap svg{width:20px;height:20px}
+    .ct-plan-when{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+    .ct-plan-when input[type=datetime-local]{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:var(--surface);color:var(--ink);font:inherit}
+    .ct-plan-when .btn{margin-left:auto}
+    .ct-plan-error{color:var(--time-cancel);font-size:calc(.8rem * var(--text-scale));margin:8px 0 0;min-height:1em}
+    .ct-plan-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+    .ct-plan-results{display:grid;gap:10px}
+    .ct-itin{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:12px 14px;text-align:left;color:var(--ink);width:100%;display:grid;gap:8px}
+    .ct-itin:hover,.ct-itin[aria-current="true"]{border-color:var(--green-800);background:var(--green-050)}
+    .ct-itin-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+    .ct-itin-top strong{font-size:calc(1.15rem * var(--text-scale));font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+    .ct-itin-top .dur{margin-left:auto;font-weight:850;font-size:calc(.95rem * var(--text-scale))}
+    .ct-itin-chain{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+    .ct-itin-chain .sep{color:var(--muted);font-size:11px}
+    .ct-walk{display:inline-flex;align-items:center;gap:2px;color:var(--muted);font-size:calc(.72rem * var(--text-scale));font-weight:700}
+    .ct-walk svg{width:15px;height:15px}
+    .ct-itin-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:calc(.76rem * var(--text-scale));color:var(--muted)}
+    .ct-itin-foot .ct-time{font-size:calc(.84rem * var(--text-scale));cursor:default;padding:0}
+    .ct-plan-detail{position:sticky;top:96px}
+    .ct-plan-detail .map-canvas{height:260px;border-radius:14px;margin-top:10px}
+    .ct-legs{list-style:none;margin:12px 0 0;padding:0}
+    .ct-legs>li{position:relative;padding:0 0 14px 30px}
+    .ct-legs>li::before{content:"";position:absolute;left:10px;top:22px;bottom:0;width:4px;border-radius:2px;background:var(--leg-color,var(--line-strong))}
+    .ct-legs>li.walk::before{background:repeating-linear-gradient(var(--muted) 0 4px,transparent 4px 8px);width:3px;left:10.5px}
+    .ct-legs>li:last-child::before{display:none}
+    .ct-legs .node{position:absolute;left:4px;top:4px;width:16px;height:16px;border-radius:50%;background:var(--surface);border:3px solid var(--leg-color,var(--muted))}
+    .ct-legs .leg-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .ct-legs .leg-time{font-weight:850;font-variant-numeric:tabular-nums}
+    .ct-legs .leg-place{font-weight:750;font-size:calc(.9rem * var(--text-scale))}
+    .ct-legs .leg-info svg{width:16px;height:16px;flex:0 0 auto}
+    .ct-legs .leg-info{font-size:calc(.78rem * var(--text-scale));color:var(--muted);margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .ct-legs details{margin-top:6px;font-size:calc(.76rem * var(--text-scale));color:var(--muted)}
+    .ct-legs details summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+    .ct-legs details ol{margin:4px 0 0;padding-left:18px}
+    @media(max-width:880px){.ct-plan-layout{grid-template-columns:1fr}.ct-plan-detail{position:static}}
+    @media(max-width:700px){.ct-plan-points{grid-template-columns:1fr}.ct-swap{justify-self:end;margin:-6px 0 -6px}.ct-plan-when .btn{margin-left:0;width:100%}}
     .nav-continente .nav-short{display:none}
     @media(max-width:1240px){.nav-continente .nav-long{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.nav-continente .nav-short{display:inline}}
     @media(max-width:880px){.ct-line-layout{grid-template-columns:1fr}.ct-line-map-card{position:static}.ct-board{position:static}}
@@ -1146,14 +1185,61 @@
         </section>
 
         <div class="ct-tabs" role="tablist" aria-label="Sezioni della città">
-          <button type="button" role="tab" class="ct-tab" id="ctTab-stops" aria-controls="ctPanel-stops" aria-selected="true" data-ct-tab="stops">Fermate</button>
+          <button type="button" role="tab" class="ct-tab" id="ctTab-trip" aria-controls="ctPanel-trip" aria-selected="true" data-ct-tab="trip">Viaggio</button>
+          <button type="button" role="tab" class="ct-tab" id="ctTab-stops" aria-controls="ctPanel-stops" aria-selected="false" data-ct-tab="stops" tabindex="-1">Fermate</button>
           <button type="button" role="tab" class="ct-tab" id="ctTab-lines" aria-controls="ctPanel-lines" aria-selected="false" data-ct-tab="lines" tabindex="-1">Linee</button>
           <button type="button" role="tab" class="ct-tab" id="ctTab-map" aria-controls="ctPanel-map" aria-selected="false" data-ct-tab="map" tabindex="-1">Mappa live</button>
           <button type="button" role="tab" class="ct-tab" id="ctTab-alerts" aria-controls="ctPanel-alerts" aria-selected="false" data-ct-tab="alerts" tabindex="-1">Avvisi <span class="ct-badge" id="ctAlertsCount" hidden></span></button>
         </div>
 
+        <!-- Viaggio da A a B -->
+        <div class="ct-panel" id="ctPanel-trip" role="tabpanel" aria-labelledby="ctTab-trip">
+          <section class="panel page-card" aria-labelledby="ctTripSearchTitle">
+            <h2 id="ctTripSearchTitle">Dove vuoi andare?</h2>
+            <p>Partenza e arrivo: fermate, indirizzi o luoghi della città, oppure la tua posizione.</p>
+            <form id="ctPlanForm" class="ct-plan-form" novalidate>
+              <div class="ct-plan-points">
+                <div class="field autocomplete">
+                  <label for="ctFrom">Partenza</label>
+                  <input id="ctFrom" type="search" placeholder="Es. La mia posizione, Termini, via del Corso 10" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ctFromOptions">
+                  <div class="suggestions" id="ctFromOptions" role="listbox" aria-label="Partenze suggerite" hidden></div>
+                </div>
+                <button type="button" class="ct-swap" id="ctSwap" aria-label="Inverti partenza e arrivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4m0 16-4-4m4 4 4-4"/></svg></button>
+                <div class="field autocomplete">
+                  <label for="ctTo">Arrivo</label>
+                  <input id="ctTo" type="search" placeholder="Es. Colosseo, San Pietro, Piazza Navona" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ctToOptions">
+                  <div class="suggestions" id="ctToOptions" role="listbox" aria-label="Arrivi suggeriti" hidden></div>
+                </div>
+              </div>
+              <div class="ct-plan-when">
+                <div class="ct-seg" role="group" aria-label="Quando">
+                  <button type="button" data-ct-when="now" aria-pressed="true">Parti adesso</button>
+                  <button type="button" data-ct-when="at" aria-pressed="false">Parti alle…</button>
+                </div>
+                <label class="sr-only" for="ctWhen">Data e ora di partenza</label>
+                <input id="ctWhen" type="datetime-local" hidden>
+                <button class="btn btn-primary" type="submit" id="ctPlanGo">Cerca percorso</button>
+              </div>
+              <p class="ct-plan-error" id="ctPlanError" role="alert"></p>
+            </form>
+          </section>
+          <div class="ct-plan-layout">
+            <section aria-labelledby="ctPlanResultsTitle">
+              <div class="section-title"><h2 id="ctPlanResultsTitle">Soluzioni</h2><span class="map-meta" id="ctPlanMeta"></span></div>
+              <div id="ctPlanResults" class="ct-plan-results">
+                <div class="empty-state"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg></span><div><strong>Bus, tram e metro</strong><p>Scegli partenza e arrivo: ti mostriamo le soluzioni con le attese in tempo reale sul primo mezzo.</p></div></div>
+              </div>
+            </section>
+            <section class="panel ct-plan-detail" id="ctPlanDetail" aria-labelledby="ctPlanDetailTitle" hidden>
+              <div class="board-heading"><div><h2 id="ctPlanDetailTitle">Dettaglio</h2><p id="ctPlanDetailSub"></p></div></div>
+              <div id="ctPlanMap" class="map-canvas" role="application" aria-label="Mappa del percorso. Le tappe sono elencate sotto."></div>
+              <ol id="ctPlanLegs" class="ct-legs"></ol>
+            </section>
+          </div>
+        </div>
+
         <!-- Fermate -->
-        <div class="ct-panel" id="ctPanel-stops" role="tabpanel" aria-labelledby="ctTab-stops">
+        <div class="ct-panel" id="ctPanel-stops" role="tabpanel" aria-labelledby="ctTab-stops" hidden>
           <section class="panel page-card" aria-labelledby="ctStopSearchTitle">
             <h2 id="ctStopSearchTitle">Cerca una fermata</h2>
             <p>Scrivi il nome della fermata o il numero della palina, oppure usa la tua posizione.</p>

@@ -46,6 +46,14 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
   GitHub `continente-roma`, workflow `continente-index`) + Edge `continente` con
   GTFS-RT di Roma Mobilità; viaggio A→B con `op=plan` (`router.ts`). Dettagli: `docs/CONTINENTE.md`. Colori orari su tutto
   il sito: verde = live, grigio = programmato (variabili `--time-live/--time-sched`).
+- **Grafica 19/12** (ramo `grafica-e-recupero-password`): interruttore Sardegna/Roma
+  nell'intestazione (`data-scope`, `localStorage tes:scope`); lo stesso menu apre le
+  sezioni dell'area scelta (`go()`/`CT_TAB` in main.js, `continente.tab()`); barra
+  mobile Viaggia/Fermate/Linee/Mappa/Profilo; CSS nel blocco «Nuova grafica» in fondo a
+  `<style>`. Bozza: tela Design https://claude.ai/artifact/ERSmwEyYqNFdebHLp5RrQN
+- Account: recupero password e link dalle email (`consumeAuthRedirect` in api.js,
+  `?token_hash=&type=` o `#access_token=&type=`). Modelli email in
+  `supabase/templates/`, istruzioni in `docs/EMAIL_SUPABASE.md` (NON `config push`).
 - Nominatim: cache/coda già conformi alla policy (max 1 req/s, viewbox
   Sardegna): NON aggiungere chiamate fuori da `geocodePlaces` e `geocodeInCity` (stessa coda).
 - Orari: Europe/Rome, mai troncare >24h (etichetta «+1»).

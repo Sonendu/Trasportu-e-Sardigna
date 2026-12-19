@@ -813,6 +813,56 @@
     .tt-min.past{opacity:.45;font-weight:500}
     .tt-min.next{outline:2px solid var(--green-800);color:var(--ink)}
     .tt-legend{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:calc(.78rem * var(--text-scale))}
+
+    /* ===== Nuova grafica (19/12/2026): interruttore Sardegna/Roma, barra mobile a 5 voci, intestazione compatta ===== */
+    .scope-switch{display:flex;gap:2px;padding:4px;background:var(--sand-100);border:1px solid var(--line);border-radius:999px;flex:0 0 auto}
+    .scope-btn{border:0;min-height:40px;padding:0 16px;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:calc(14px * var(--text-scale));font-weight:650;cursor:pointer;white-space:nowrap}
+    .scope-btn:hover{color:var(--green-900)}
+    .scope-btn[aria-pressed="true"]{background:var(--green-900);color:#fff;font-weight:780;box-shadow:0 2px 8px rgba(23,61,50,.22)}
+    body.dark-mode .scope-switch{background:var(--sand-200)}
+    body.dark-mode .scope-btn[aria-pressed="true"]{background:#a6c5b1;color:#102b24}
+    .header-alerts{display:none!important}
+    /* in Roma le sezioni si scelgono dalla navigazione del sito: niente doppie schede né scelta della città */
+    .ct-tabs,#ctCities,.ct-city-head>div:first-child{display:none!important}
+    .ct-city-card{padding-block:12px}
+    .ct-city-card .ct-city-head{justify-content:flex-start}
+    /* minuti in tempo reale: numero grande, «min» piccolo */
+    .ct-time .ct-num{font-size:1.08em;letter-spacing:-.03em}
+    .ct-time .ct-unit{font-size:.66em;font-weight:750;margin-left:1px;letter-spacing:0}
+    .ct-time.first .ct-num{font-size:1.2em}
+    @media(max-width:1180px){.scope-btn{padding:0 12px}}
+    @media(max-width:880px){.scope-switch{margin-left:auto}}
+    @media(max-width:700px){
+      .topbar-inner{gap:8px}
+      .brand-name{display:none}
+      .brand-mark{width:44px;height:44px}
+      .scope-switch{flex:1 1 auto;min-width:0;margin-left:0}
+      .scope-btn{flex:1 1 0;min-width:0;padding:0 8px;min-height:40px}
+      .header-actions{margin-left:0;gap:6px}
+      .header-actions #headerLocation,.header-alerts{display:inline-grid!important}
+      #authButtons{display:none!important}
+      .page-title .eyebrow,.page-title>p,.hero .eyebrow,.hero-copy{display:none}
+      .page-title{margin-bottom:12px}
+      .page-title h1,.hero h1{font-size:calc(26px * var(--text-scale));letter-spacing:-.03em}
+      .hero{padding:16px 0 8px}
+      .page-view{padding-top:16px}
+      #screen-continente .page-title{display:none}
+      .nav-mobile{gap:0;padding-top:0;border-top:1px solid var(--line)}
+      .mobile-item{position:relative;border-radius:0;font-size:calc(11px * var(--text-scale));font-weight:650}
+      .mobile-item svg{width:23px;height:23px}
+      .mobile-item[aria-current="page"]{background:transparent;color:var(--green-900);font-weight:800}
+      .mobile-item[aria-current="page"]::before{content:"";position:absolute;top:0;left:50%;width:28px;height:3px;margin-left:-14px;border-radius:0 0 3px 3px;background:currentColor}
+      body.dark-mode .mobile-item[aria-current="page"]{background:transparent;color:#fff}
+    }
+    .leaflet-container{isolation:isolate;z-index:0}
+    @media(max-width:700px){
+      .ct-row{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding-block:10px}
+      .ct-row .ct-times{grid-column:auto;flex-direction:column;align-items:flex-end;justify-content:center;gap:0;flex-wrap:nowrap}
+      .ct-row .ct-times .ct-time{padding:2px 0}
+      .ct-row .ct-times .ct-time:nth-child(n+3){display:none}
+      .ct-row .ct-times .ct-time:not(.first){font-size:calc(.8rem * var(--text-scale))}
+    }
+    @media(max-width:380px){.brand-mark{width:38px;height:38px}.scope-btn{font-size:calc(13px * var(--text-scale))}.header-actions .icon-button{width:42px;height:42px}}
 </style>
 </head>
 <body>
@@ -831,11 +881,18 @@
         <button class="nav-button" type="button" data-view="lines">Linee</button>
         <button class="nav-button" type="button" data-view="map">Mappa</button>
         <button class="nav-button" type="button" data-view="alerts">Avvisi</button>
-        <button class="nav-button nav-continente" type="button" data-view="continente"><span class="nav-long">Viaggia in continente</span><span class="nav-short" aria-hidden="true">Continente</span></button>
         <button class="nav-button" type="button" data-view="saved">Salvati</button>
       </nav>
 
+      <div class="scope-switch" role="group" aria-label="Dove viaggi">
+        <button type="button" class="scope-btn" data-scope="sar" aria-pressed="true">Sardegna</button>
+        <button type="button" class="scope-btn" data-scope="roma" aria-pressed="false">Roma</button>
+      </div>
+
       <div class="header-actions">
+        <button type="button" class="icon-button header-alerts" data-view="alerts" aria-label="Avvisi" title="Avvisi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.01"/></svg>
+        </button>
         <button type="button" class="icon-button" id="headerLocation" aria-label="Usa la mia posizione" title="La mia posizione">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
         </button>
@@ -1195,7 +1252,7 @@
     <section class="view page-view" id="screen-continente" data-screen="continente" aria-labelledby="continenteHeading" hidden>
       <div class="wrap">
         <div class="page-title">
-          <p class="eyebrow">Viaggia in continente</p>
+          <p class="eyebrow">Roma · Viaggia in continente</p>
           <h1 id="continenteHeading">Muoviti in città, in tempo reale.</h1>
           <p>Fermate, attese e mezzi in servizio con i dati ufficiali del gestore. Il tempo reale compare solo quando il gestore invia una previsione.</p>
         </div>
@@ -1521,8 +1578,8 @@
     <a class="mobile-item" href="#viaggia" data-view-link="journey" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9Z"/></svg>Viaggia</a>
     <a class="mobile-item" href="#fermate" data-view-link="stops"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg>Fermate</a>
     <a class="mobile-item" href="#linee" data-view-link="lines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19V5m14 14V5M5 8h14M5 16h14"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/></svg>Linee</a>
-    <a class="mobile-item" href="#salvati" data-view-link="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z"/></svg>Salvati</a>
-      <a class="mobile-item" href="#continente" data-view-link="continente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-5h6v5M9 11h.01M15 11h.01"/></svg>Continente</a>
+    <a class="mobile-item" href="#mappa" data-view-link="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14m6-12v14"/></svg>Mappa</a>
+    <a class="mobile-item" href="#salvati" data-view-link="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profilo</a>
   </nav>
 
   <!-- ======================= FINESTRA DI ACCESSO ======================= -->

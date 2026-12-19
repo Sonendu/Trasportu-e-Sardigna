@@ -56,6 +56,13 @@ function timeInfo(dep) {
   return { text: clock(when), cls: 'is-scheduled', label: `da orario alle ${clock(when)}` }
 }
 
+// «4 min» → numero grande e unità piccola (stile Transit/Probus)
+function appendTime(node, info) {
+  const m = /^(\d+) min$/.exec(info.text)
+  if (m) node.append(el('span', 'ct-num', m[1]), el('span', 'ct-unit', 'min'))
+  else node.append(document.createTextNode(info.text))
+}
+
 function occupancyEl(occ) {
   if (!occ?.level) return null
   const o = el('span', 'ct-occ')
@@ -527,7 +534,7 @@ export function initContinente({ announce } = {}) {
     const b = el('button', `ct-time ${info.cls}${first ? ' first' : ''}`)
     b.type = 'button'
     if (info.live) b.append(liveIcon())
-    b.append(document.createTextNode(info.text))
+    appendTime(b, info)
     const occ = info.live ? occupancyEl(dep.occupancy) : null
     if (occ) b.append(occ)
     b.setAttribute('aria-label', `${info.label}${dep.occupancy ? `, ${dep.occupancy.label}` : ''}. Apri le fermate della corsa`)
@@ -604,7 +611,7 @@ export function initContinente({ announce } = {}) {
         const when = el('div', 'ct-when')
         const t = el('span', `ct-time first ${info.cls}`)
         if (info.live) t.append(liveIcon())
-        t.append(document.createTextNode(info.text))
+        appendTime(t, info)
         const occ = info.live ? occupancyEl(d.occupancy) : null
         if (occ) t.append(occ)
         when.append(t, el('small', '', d.status === 'live' ? 'TEMPO REALE' : d.status === 'cancelled' ? 'SOPPRESSA' : d.status === 'skipped' ? 'NON FERMA' : `DA ORARIO`))
@@ -1293,6 +1300,12 @@ export function initContinente({ announce } = {}) {
   }
 
   return {
+    // scheda scelta dal menu del sito (interruttore Sardegna/Roma)
+    tab(name) {
+      if (!tabs.some((t) => t.dataset.ctTab === name)) return
+      st.tab = name
+      if (st.visible) selectTab(name)
+    },
     show() {
       st.visible = true
       if (!started) start()

@@ -1,1 +1,6 @@
 project_id = "jayhcjuufgmtxrtpxwop"
+
+# Viaggia in continente: solo dati pubblici (orari open data + GTFS-RT), con cache
+# di 20 s verso il gestore. Senza verifica JWT si può interrogare con un GET semplice.
+[functions.continente]
+verify_jwt = false

@@ -1570,6 +1570,8 @@ const AUTH_ERRORS = {
   email_not_confirmed: 'Conferma l’account dal link ricevuto via email prima di accedere.',
   over_request_rate_limit: 'Troppe richieste: attendi qualche secondo e riprova.',
   same_password: 'La nuova password deve essere diversa dalla precedente.',
+  over_email_send_rate_limit: 'Abbiamo appena inviato una email a questo indirizzo: attendi un minuto e riprova.',
+  email_address_invalid: 'Questo indirizzo email non è valido.',
 }
 
 function friendlyAuthError(error, data) {
@@ -1583,7 +1585,7 @@ function friendlyAuthError(error, data) {
 export async function signUp(email, password) {
   let response
   try {
-    response = await fetchJson(`${AUTH_BASE}/signup`, {
+    response = await fetchJson(`${AUTH_BASE}/signup?redirect_to=${encodeURIComponent(authRedirectUrl())}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: String(email).trim(), password }),
@@ -1611,6 +1613,120 @@ export async function signInWithPassword(email, password) {
   if (!data?.access_token) throw new Error('Accesso non riuscito.')
   storeSession(data)
   return data
+}
+
+// --- recupero password e link ricevuti via email -------------------------
+// I link delle mail portano al sito con ?token_hash=…&type=… (modelli in
+// supabase/templates) oppure, con i modelli predefiniti di Supabase, con
+// #access_token=…&type=recovery. Qui si gestiscono entrambi.
+
+function authRedirectUrl() {
+  return `${location.origin}/`
+}
+
+export async function requestPasswordReset(email) {
+  const url = `${AUTH_BASE}/recover?redirect_to=${encodeURIComponent(authRedirectUrl())}`
+  try {
+    await fetchJson(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: String(email).trim() }),
+    })
+  } catch (error) {
+    throw new Error(friendlyAuthError(error, error?.data))
+  }
+}
+
+export async function updatePassword(password) {
+  let data
+  try {
+    data = await authFetch(`${AUTH_BASE}/user`, {
+      method: 'PUT',
+      body: JSON.stringify({ password }),
+    })
+  } catch (error) {
+    const message = String(error?.message || '')
+    if (/different from the old/i.test(message)) throw new Error(AUTH_ERRORS.same_password)
+    if (/at least|weak|characters/i.test(message)) throw new Error(AUTH_ERRORS.weak_password)
+    if (/non sei connesso|jwt|expired|session/i.test(message)) {
+      throw new Error('Il link è scaduto: chiedi un nuovo link da «Password dimenticata?».')
+    }
+    throw new Error(message || 'Non è stato possibile salvare la password.')
+  }
+  const session = storedSession()
+  if (session && data?.email) storeSession({ ...session, user: data })
+  return data
+}
+
+async function fetchUser(accessToken) {
+  try {
+    const response = await fetch(`${AUTH_BASE}/user`, {
+      headers: { apikey: ANON_KEY, Authorization: `Bearer ${accessToken}` },
+    })
+    return response.ok ? await response.json() : null
+  } catch {
+    return null
+  }
+}
+
+const LINK_TYPES = new Set(['recovery', 'signup', 'email', 'invite', 'magiclink', 'email_change'])
+
+/**
+ * Legge un eventuale link di autenticazione nell'indirizzo, lo verifica,
+ * salva la sessione e pulisce l'indirizzo.
+ * Restituisce null se non c'è nessun link, altrimenti { type, ok, error }.
+ */
+export async function consumeAuthRedirect() {
+  const query = new URLSearchParams(location.search)
+  const hash = new URLSearchParams(location.hash.replace(/^#/, ''))
+  const tokenHash = query.get('token_hash')
+  const queryType = query.get('type')
+  const hashType = hash.get('type')
+  const hashError = hash.get('error_description') || hash.get('error') || query.get('error_description')
+  const hasLink = (tokenHash && queryType) || hash.get('access_token') || hashError
+  if (!hasLink) return null
+
+  const clean = () => {
+    ;['token_hash', 'type', 'error', 'error_code', 'error_description'].forEach((k) => query.delete(k))
+    const qs = query.toString()
+    history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}`)
+  }
+
+  if (hashError) {
+    clean()
+    const expired = /expired|invalid/i.test(hashError) || hash.get('error_code') === 'otp_expired'
+    return { type: hashType || queryType || null, ok: false, error: expired
+      ? 'Il link è scaduto o è già stato usato. Chiedine uno nuovo.'
+      : 'Il link non è valido. Chiedine uno nuovo.' }
+  }
+
+  if (hash.get('access_token')) {
+    const session = {
+      access_token: hash.get('access_token'),
+      refresh_token: hash.get('refresh_token'),
+      expires_at: Number(hash.get('expires_at')) || null,
+      user: null,
+    }
+    session.user = await fetchUser(session.access_token)
+    storeSession(session)
+    clean()
+    return { type: hashType || 'signup', ok: true }
+  }
+
+  const type = LINK_TYPES.has(queryType) ? queryType : 'email'
+  try {
+    const data = await fetchJson(`${AUTH_BASE}/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: type === 'signup' ? 'email' : type, token_hash: tokenHash }),
+    })
+    if (data?.access_token) storeSession(data)
+    clean()
+    return { type, ok: true }
+  } catch (error) {
+    clean()
+    return { type, ok: false, error: 'Il link è scaduto o è già stato usato. Chiedine uno nuovo.' }
+  }
 }
 
 export async function signOut() {

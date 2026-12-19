@@ -441,6 +441,10 @@
     .modal-close{border:1px solid var(--line);border-radius:50%;width:44px;height:44px;background:transparent;color:var(--muted);display:grid;place-items:center;flex:0 0 auto}
     .modal-close svg{width:17px;height:17px}
     .modal-body{padding:20px 24px 24px}
+    .forgot-row{margin:-4px 0 12px;text-align:right}
+    #backRow{text-align:center;margin:12px 0 0}
+    .link-button{border:0;background:none;padding:10px 4px;min-height:44px;color:var(--green-800);font:inherit;font-size:calc(.86rem * var(--text-scale));font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+    body.dark-mode .link-button{color:var(--green-800)}
     .account-tabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:var(--surface-soft);border:1px solid var(--line);border-radius:12px;gap:4px;margin:0 0 18px}
     .account-tab{border:0;border-radius:9px;background:transparent;min-height:44px;color:var(--muted);font-weight:750;font-size:calc(13px * var(--text-scale))}
     .account-tab[aria-pressed="true"]{background:var(--surface);color:var(--green-900);box-shadow:0 1px 5px rgba(0,0,0,.08)}
@@ -1483,6 +1487,11 @@
     <p class="a11y-kbd">Scorciatoia da tastiera: <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Maiusc</kbd> + <kbd>A</kbd>. Non si attiva mentre scrivi in un campo. Dettagli nella pagina <a href="/documenti-legali/pagine/accessibilita">Informazioni sull'accessibilità</a>.</p>
   </div>
 
+  <div id="authNotice" class="save-toast" role="status" hidden>
+      <svg class="toast-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12.5 4.2 4.2L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="toast-text" id="authNoticeText"></span>
+      <button type="button" id="authNoticeClose" class="toast-close" aria-label="Chiudi avviso">×</button>
+  </div>
   <div id="saveToast" class="save-toast" role="alert" hidden>      <svg class="toast-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
       <span class="toast-text">Per salvare devi <strong>registrarti</strong> o accedere con un account.</span>
       <button type="button" id="saveToastAction" class="toast-action">Registrati</button>
@@ -1533,28 +1542,30 @@
       </div>
       <div class="modal-body">
         <form id="accountForm" novalidate>
-          <div class="account-tabs" role="group" aria-label="Accedi o crea un account">
+          <div class="account-tabs" id="accountTabs" role="group" aria-label="Accedi o crea un account">
             <button type="button" id="tabLogin" class="account-tab" aria-pressed="true">Accedi</button>
             <button type="button" id="tabRegister" class="account-tab" aria-pressed="false">Registrati</button>
           </div>
           <div class="account-fields">
-            <div class="field"><label for="accountEmail">Indirizzo email</label><input id="accountEmail" type="email" autocomplete="email" inputmode="email" placeholder="nome@esempio.it" required aria-describedby="accountError"></div>
-            <div class="field">
+            <div class="field" id="emailField"><label for="accountEmail">Indirizzo email</label><input id="accountEmail" type="email" autocomplete="email" inputmode="email" placeholder="nome@esempio.it" required aria-describedby="accountError"></div>
+            <div class="field" id="passwordField">
               <label for="accountPassword">Password</label>
               <div class="password-wrap">
                 <input id="accountPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Almeno 6 caratteri" required aria-describedby="accountError">
                 <button type="button" id="passwordToggle" class="password-toggle" aria-label="Mostra la password" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg></button>
               </div>
             </div>
+            <p class="forgot-row" id="forgotRow"><button type="button" class="link-button" id="forgotLink">Password dimenticata?</button></p>
             <div class="field" id="confirmField" hidden><label for="accountPasswordConfirm">Ripeti la password</label><input id="accountPasswordConfirm" type="password" autocomplete="new-password" minlength="6" placeholder="Ripeti la password" required aria-describedby="accountError"></div>
             <div class="field terms-field" id="termsField" hidden>
               <label class="terms-label" for="accountTerms"><input type="checkbox" id="accountTerms" name="accettazione_termini"> Ho letto e accetto le <a href="/documenti-legali/pagine/termini" target="_blank" rel="noopener">Condizioni d'uso</a>. Consulta l'<a href="/documenti-legali/pagine/privacy" target="_blank" rel="noopener">Informativa privacy</a> per sapere come vengono trattati i tuoi dati.</label>
             </div>
           </div>
           <button type="submit" id="accountSubmit" class="btn btn-primary">Accedi</button>
+          <p class="forgot-row" id="backRow" hidden><button type="button" class="link-button" id="backToLogin">Torna all'accesso</button></p>
           <p id="accountError" class="field-error" role="alert"></p>
           <p id="accountSuccess" class="account-success" role="status" hidden></p>
-          <p class="form-note">Per salvare fermate, linee e viaggi serve un account: i preferiti ti seguono su tutti i dispositivi. Dopo la registrazione potresti dover confermare l'indirizzo dal link nella email che ricevi.</p>
+          <p class="form-note" id="accountNote">Per salvare fermate, linee e viaggi serve un account: i preferiti ti seguono su tutti i dispositivi. Dopo la registrazione potresti dover confermare l'indirizzo dal link nella email che ricevi.</p>
         </form>
       </div>
     </div>

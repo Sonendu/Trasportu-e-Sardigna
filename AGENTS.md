@@ -46,7 +46,7 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
   GitHub `continente-roma`, workflow `continente-index`) + Edge `continente` con
   GTFS-RT di Roma Mobilità; viaggio A→B con `op=plan` (`router.ts`). Dettagli: `docs/CONTINENTE.md`. Colori orari su tutto
   il sito: verde = live, grigio = programmato (variabili `--time-live/--time-sched`).
-- **Grafica 19/12** (ramo `grafica-e-recupero-password`): interruttore Sardegna/Roma
+- **Grafica 19/12** (online dal 19/12, `main`): interruttore Sardegna/Roma
   nell'intestazione (`data-scope`, `localStorage tes:scope`); lo stesso menu apre le
   sezioni dell'area scelta (`go()`/`CT_TAB` in main.js, `continente.tab()`); barra
   mobile Viaggia/Fermate/Linee/Mappa/Profilo; CSS nel blocco «Nuova grafica» in fondo a
@@ -54,6 +54,14 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
 - Account: recupero password e link dalle email (`consumeAuthRedirect` in api.js,
   `?token_hash=&type=` o `#access_token=&type=`). Modelli email in
   `supabase/templates/`, istruzioni in `docs/EMAIL_SUPABASE.md` (NON `config push`).
+- **Mappe** (19/12 sera): tutti i controlli in `app/src/maptools.js` (`enhanceMap`:
+  posizione continua con punto blu e «segui», zoom Ctrl+rotella, schermo intero,
+  scala, «Aggiorno…», vista in `tes:map:<key>`). Guida: `docs/MAPPE.md`.
+- **Linee preferite**: Sardegna = `user_favorites` tipo `route` (già nello schema,
+  serve account), stella nell'elenco e «Le tue linee»; Roma = `ct-favline-<città>`
+  locale. Profilo raggruppa Fermate/Linee/Viaggi + «Roma · su questo dispositivo».
+- Ogni nuova chiave locale o uso della posizione va riportato in privacy §2.4/§11 e
+  cookie §2/§4 (`app/public/documenti-legali/pagine/`).
 - Nominatim: cache/coda già conformi alla policy (max 1 req/s, viewbox
   Sardegna): NON aggiungere chiamate fuori da `geocodePlaces` e `geocodeInCity` (stessa coda).
 - Orari: Europe/Rome, mai troncare >24h (etichetta «+1»).

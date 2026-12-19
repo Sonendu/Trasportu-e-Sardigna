@@ -3,6 +3,7 @@
 // Colori degli orari come Probus: verde = tempo reale, grigio = da orario.
 
 import L from 'leaflet'
+import { enhanceMap, savedView } from './maptools.js'
 import { CITIES, continenteApi as api } from './continente-api.js'
 import { getPosition, explainGeoError } from './geo.js'
 import { mountTimetable, romeToday } from './timetable.js'
@@ -97,7 +98,7 @@ function liveIcon() {
 
 // --- mappe -------------------------------------------------------------------
 
-function makeMap(id, center, zoom) {
+function makeMap(id, center, zoom, tools = {}) {
   const node = $id(id)
   if (!node) return null
   try {
@@ -106,6 +107,11 @@ function makeMap(id, center, zoom) {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
     }).addTo(map)
+    try {
+      const sv = tools.key ? savedView(tools.key) : null
+      if (sv) map.setView([sv.lat, sv.lon], sv.z)
+      map.tes = enhanceMap(map, tools)
+    } catch (e) { console.warn('Controlli mappa non disponibili', e) }
     if ('ResizeObserver' in window) {
       let raf = 0
       new ResizeObserver(() => {
@@ -172,6 +178,8 @@ export function initContinente({ announce } = {}) {
   if (!CITIES.some((c) => c.id === st.city)) st.city = CITIES[0].id
   const cityCfg = () => CITIES.find((c) => c.id === st.city) || CITIES[0]
   const favKey = () => `ct-fav-${st.city}`
+  const favLineKey = () => `ct-favline-${st.city}`
+  const favChanged = () => { try { window.dispatchEvent(new CustomEvent('tes:favorites')) } catch { /* vecchi browser */ } }
 
   // --- città -----------------------------------------------------------------
   function renderCities() {
@@ -427,7 +435,7 @@ export function initContinente({ announce } = {}) {
   }
 
   function ensureStopsMap() {
-    if (!st.maps.stops) st.maps.stops = makeMap('ctStopsMap', cityCfg().center, 13)
+    if (!st.maps.stops) st.maps.stops = makeMap('ctStopsMap', cityCfg().center, 13, { near: { center: cityCfg().center, km: 40, name: cityCfg().name }, announce: say })
     return st.maps.stops
   }
 
@@ -455,6 +463,7 @@ export function initContinente({ announce } = {}) {
     list = has ? list.filter((f) => f.id !== st.stop.id) : [{ id: st.stop.id, name: st.stop.name, code: st.stop.code }, ...list].slice(0, 12)
     store.set(favKey(), list)
     renderFavorites()
+    favChanged()
     say(has ? 'Fermata rimossa dalle tue fermate.' : 'Fermata salvata nelle tue fermate.')
   })
 
@@ -1014,7 +1023,7 @@ export function initContinente({ announce } = {}) {
     end.append(h)
     ol.append(end)
     // mappa
-    if (!plan.map) plan.map = makeMap('ctPlanMap', cityCfg().center, 13)
+    if (!plan.map) plan.map = makeMap('ctPlanMap', cityCfg().center, 13, { near: { center: cityCfg().center, km: 40, name: cityCfg().name }, announce: say })
     const map = plan.map
     if (!map) return
     for (const x of plan.layers) map.removeLayer(x)
@@ -1044,7 +1053,38 @@ export function initContinente({ announce } = {}) {
 
   // --- linee -------------------------------------------------------------------
   const lineInput = $id('ctLineInput')
+  // linee preferite: come le fermate, salvate solo su questo dispositivo
+  function lineFavorites() { return store.get(favLineKey(), []) }
+  function renderLineFavorites() {
+    const list = lineFavorites()
+    $id('ctLineFavs').hidden = !list.length
+    const box = $id('ctLineFavsList')
+    box.replaceChildren()
+    for (const f of list) {
+      const b = el('button', 'fav-line-chip')
+      b.type = 'button'
+      b.append(lineBadge(f), el('span', '', f.long || modeName(f.mode)))
+      b.addEventListener('click', () => openLine(f.id))
+      box.append(b)
+    }
+    const btn = $id('ctLineFav')
+    const on = !!st.line && list.some((f) => f.id === st.line.route.id)
+    btn.textContent = on ? 'Salvata' : 'Salva linea'
+    btn.setAttribute('aria-pressed', String(on))
+  }
+  $id('ctLineFav').addEventListener('click', () => {
+    if (!st.line) return
+    const r = st.line.route
+    let list = lineFavorites()
+    const has = list.some((f) => f.id === r.id)
+    list = has ? list.filter((f) => f.id !== r.id) : [{ id: r.id, short: r.short, long: r.long || '', mode: r.mode, color: r.color || null, text_color: r.text_color || null }, ...list].slice(0, 20)
+    store.set(favLineKey(), list)
+    renderLineFavorites()
+    favChanged()
+    say(has ? `Linea ${r.short} tolta dalle tue linee.` : `Linea ${r.short} salvata nelle tue linee.`)
+  })
   async function loadLines() {
+    renderLineFavorites()
     if (st.lines) { renderLineGrid(); return }
     const grid = $id('ctLineGrid')
     grid.replaceChildren(el('p', 'ct-meta', 'Carico le linee…'))
@@ -1105,6 +1145,7 @@ export function initContinente({ announce } = {}) {
   function renderLine(fit) {
     const data = st.line
     const r = data.route
+    renderLineFavorites()
     $id('ctLineTitle').replaceChildren(lineBadge(r, true), document.createTextNode(` ${modeName(r.mode)} ${r.short}`))
     const nVeh = data.vehicles.length
     $id('ctLineSub').textContent = [r.long, r.agency, data.realtime?.vehicle_positions?.available ? `${nVeh} ${nVeh === 1 ? 'mezzo' : 'mezzi'} in servizio ora` : 'posizioni dei mezzi non disponibili'].filter(Boolean).join(' · ')
@@ -1161,7 +1202,7 @@ export function initContinente({ announce } = {}) {
       li.append(b)
       list.append(li)
     }
-    const map = st.maps.line || (st.maps.line = makeMap('ctLineMap', cityCfg().center, 13))
+    const map = st.maps.line || (st.maps.line = makeMap('ctLineMap', cityCfg().center, 13, { near: { center: cityCfg().center, km: 40, name: cityCfg().name }, announce: say }))
     if (!map) return
     clearLayers(map, 'line')
     const pts = (dir?.stops || []).map((s) => [s.lat, s.lon])
@@ -1185,7 +1226,7 @@ export function initContinente({ announce } = {}) {
   // --- mappa live ---------------------------------------------------------------
   function ensureBigMap() {
     if (st.maps.big) return st.maps.big
-    const map = makeMap('ctMap', cityCfg().center, 14)
+    const map = makeMap('ctMap', cityCfg().center, 14, { key: `${st.city}-mappa`, near: { center: cityCfg().center, km: 40, name: cityCfg().name }, announce: say })
     st.maps.big = map
     if (!map) return null
     let t = 0
@@ -1195,6 +1236,7 @@ export function initContinente({ announce } = {}) {
   }
   $id('ctMapLocate').addEventListener('click', () => {
     const map = ensureBigMap()
+    if (map?.tes) { map.tes.locate(); return }
     if (!map || !navigator.geolocation) return
     navigator.geolocation.getCurrentPosition((p) => {
       const c = cityCfg()
@@ -1204,7 +1246,7 @@ export function initContinente({ announce } = {}) {
     }, async (err) => { $id('ctMapMeta').textContent = await explainGeoError(err) }, { timeout: 15000 })
   })
 
-  async function loadBigMap() {
+  async function loadBigMap(silent = false) {
     const map = st.maps.big
     if (!map || st.tab !== 'map' || !st.visible) return
     const z = map.getZoom(), b = map.getBounds()
@@ -1212,8 +1254,11 @@ export function initContinente({ announce } = {}) {
     if (z < 13) {
       clearLayers(map, 'bigStops'); clearLayers(map, 'bigVeh')
       meta.textContent = 'Avvicina la mappa per vedere fermate e mezzi.'
+      map.tes?.hint('Avvicina la mappa per vedere fermate e mezzi')
       return
     }
+    map.tes?.hint(z < 15 ? 'Avvicina ancora per vedere le fermate' : null)
+    if (!silent) map.tes?.busy(true)
     try {
       const [stops, veh] = await Promise.all([
         z >= 15 ? api.stopsInBounds(st.city, b) : Promise.resolve([]),
@@ -1243,6 +1288,8 @@ export function initContinente({ announce } = {}) {
         : `Posizioni dei mezzi non disponibili al momento${z >= 15 ? ` · ${stops.length} fermate` : ''}`
     } catch (e) {
       meta.textContent = e.message
+    } finally {
+      if (!silent) map.tes?.busy(false)
     }
   }
 
@@ -1281,7 +1328,7 @@ export function initContinente({ announce } = {}) {
     st.timers.tick = setInterval(() => { if (visible()) { if (st.tab === 'stops') renderBoard(); if (st.tab === 'trip' && plan.result) renderPlan(); if (st.trip?.data) renderTrip() } }, 15000)
     st.timers.trip = setInterval(() => { if (visible() && tripDialog.open) loadTrip() }, 20000)
     if (st.tab === 'trip') st.timers.plan = setInterval(() => { if (visible() && plan.result && plan.when === 'now') runPlan(true) }, 30000)
-    if (st.tab === 'map') st.timers.map = setInterval(() => { if (visible()) loadBigMap() }, 15000)
+    if (st.tab === 'map') st.timers.map = setInterval(() => { if (visible()) loadBigMap(true) }, 15000)
     if (st.tab === 'lines') st.timers.line = setInterval(() => { if (visible() && st.line) openLine(st.line.route.id, true) }, 20000)
   }
   document.addEventListener('visibilitychange', () => {
@@ -1300,6 +1347,10 @@ export function initContinente({ announce } = {}) {
   }
 
   return {
+    // preferiti locali di Roma, per la pagina Profilo del sito
+    localFavorites() { return { stops: favorites(), lines: lineFavorites() } },
+    openStop(f) { st.tab = 'stops'; selectStop(f, { quiet: true }) },
+    openLine(id) { st.tab = 'lines'; openLine(id) },
     // scheda scelta dal menu del sito (interruttore Sardegna/Roma)
     tab(name) {
       if (!tabs.some((t) => t.dataset.ctTab === name)) return

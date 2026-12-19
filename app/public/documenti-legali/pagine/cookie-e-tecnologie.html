@@ -17,7 +17,7 @@
 <main id="contenuto">
   <nav class="crumb" aria-label="Percorso"><a href="/">Home</a> / Cookie e tecnologie analoghe</nav>
 
-<p><strong>Ultimo aggiornamento:</strong> 19 dicembre 2026.</p>
+<p><strong>Ultimo aggiornamento:</strong> 19 dicembre 2026, sera (nuove chiavi <code>tes:scope</code>, <code>tes:map:…</code>, <code>ct-favline-…</code>; posizione sulla mappa).</p>
 <p class="lead">Questa pagina riassume l'uso di cookie e tecnologie analoghe da parte di Trasportu e Sardigna, ai sensi degli artt. 122 e 123 del D.Lgs. 196/2003, del provvedimento del Garante dell'8 maggio 2014 e delle linee guida del 10 giugno 2021. I dettagli completi sono nell'<a href="privacy.html">Informativa privacy</a>.</p>
 
 <h2>1. Cookie: nessuno</h2>
@@ -32,7 +32,9 @@
 <tr><td><code>tes:accessibility</code></td><td>Preferenze di accessibilità e aspetto (testo grande, contrasto, animazioni ridotte, modalità scura)</td><td>Impostazioni dell'utente, solo sul dispositivo</td></tr>
 <tr><td><code>tes:session</code></td><td>Token di sessione dell'account (accesso e aggiornamento)</td><td>Strettamente necessario all'autenticazione; revocabile con il logout</td></tr>
 <tr><td><code>ct-city</code>, <code>ct-sort</code></td><td>«Viaggia in continente»: città scelta e ordinamento del tabellone</td><td>Impostazioni dell'utente, solo sul dispositivo</td></tr>
-<tr><td><code>ct-fav-&lt;città&gt;</code>, <code>ct-last-&lt;città&gt;</code></td><td>«Viaggia in continente»: fermate preferite e ultima fermata aperta (es. <code>ct-fav-roma</code>)</td><td>Funzione richiesta dall'utente; resta solo sul dispositivo</td></tr>
+<tr><td><code>tes:scope</code></td><td>Area scelta con l'interruttore «Sardegna / Roma»</td><td>Impostazione dell'utente, solo sul dispositivo</td></tr>
+<tr><td><code>tes:map:&lt;mappa&gt;</code></td><td>Ultima vista della mappa: centro (arrotondato a circa 10 m) e livello di zoom (es. <code>tes:map:network</code>, <code>tes:map:roma-mappa</code>). Non contiene la posizione GPS</td><td>Riaprire la mappa dove la si era lasciata; solo sul dispositivo</td></tr>
+<tr><td><code>ct-fav-&lt;città&gt;</code>, <code>ct-favline-&lt;città&gt;</code>, <code>ct-last-&lt;città&gt;</code></td><td>«Viaggia in continente»: fermate e linee preferite e ultima fermata aperta (es. <code>ct-fav-roma</code>, <code>ct-favline-roma</code>)</td><td>Funzione richiesta dall'utente; resta solo sul dispositivo</td></tr>
 <tr><td>Cache del service worker (PWA)</td><td>Shell dell'applicazione (pagine, stili, codice)</td><td>Funzionamento offline e installazione dell'app; orari, dati e cartografie non vengono mai messi in cache</td></tr>
 </tbody>
 </table>
@@ -45,7 +47,8 @@
 </ul>
 
 <h2>4. Geolocalizzazione</h2>
-<p>La posizione è usata solo su attivazione esplicita dell'utente (tocco su «Usa la mia posizione», «📍 La mia posizione», «Fermate vicine» o «Vicino a me») e previo permesso del browser (che la disciplina ai sensi della normativa applicabile); non viene mai letta all'apertura del sito. Il permesso non è salvato dal sito ma dal browser, che lo può revocare in ogni momento. Il flusso è descritto nell'<a href="privacy.html">Informativa privacy</a>, punti 2.4 e seguenti. La geolocalizzazione del browser non è un cookie.</p>
+<p>La posizione è usata solo su attivazione esplicita dell'utente (tocco su «Usa la mia posizione», «📍 La mia posizione», «Fermate vicine», «Vicino a me» o sul pulsante di posizione dentro una mappa) e previo permesso del browser (che la disciplina ai sensi della normativa applicabile); non viene mai letta all'apertura del sito. Il permesso non è salvato dal sito ma dal browser, che lo può revocare in ogni momento. Il flusso è descritto nell'<a href="privacy.html">Informativa privacy</a>, punti 2.4 e seguenti. La geolocalizzazione del browser non è un cookie.</p>
+<p>Sulla mappa, dopo il tocco sul pulsante di posizione, il browser aggiorna la posizione di continuo per disegnare il punto blu e far seguire la mappa: il calcolo avviene solo sul dispositivo, si mette in pausa quando la mappa non è visibile o la scheda è in secondo piano e si spegne con un nuovo tocco. Nessuna posizione viene salvata nell'archiviazione del browser.</p>
 
 <h2>5. Se in futuro cambia qualcosa</h2>
 <p>Se venissero introdotti cookie o strumenti non strettamente necessari (ad es. statistiche di uso o funzioni di terze parti), l'informativa sarà aggiornata e il consenso sarà raccolto preventivamente secondo la legge, prima della loro attivazione.</p>

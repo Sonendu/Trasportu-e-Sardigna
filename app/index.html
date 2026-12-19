@@ -815,6 +815,61 @@
     .tt-min.next{outline:2px solid var(--green-800);color:var(--ink)}
     .tt-legend{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:calc(.78rem * var(--text-scale))}
 
+    /* linee preferite (19/12 sera) */
+    .line-item{position:relative;display:grid}
+    .line-item .line-card{padding-right:58px}
+    .fav-star{position:absolute;top:50%;right:8px;margin-top:-22px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+    .fav-star svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+    .fav-star:hover{background:var(--sand-100);color:var(--green-900)}
+    .fav-star[aria-pressed="true"]{color:#b7791f}
+    .fav-star[aria-pressed="true"] svg{fill:currentColor}
+    .fav-lines{margin:14px 0 4px}
+    .fav-lines .fav-lines-title,.panel .fav-lines .fav-lines-title{margin:0 0 8px;letter-spacing:0;line-height:1.3;font-size:calc(14px * var(--text-scale));font-weight:800;color:var(--muted);text-transform:none;letter-spacing:0}
+    .fav-lines-list{display:flex;gap:8px;flex-wrap:wrap}
+    .fav-line-chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px 4px 6px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:calc(13px * var(--text-scale));font-weight:700;cursor:pointer}
+    .fav-line-chip:hover{border-color:var(--green-800)}
+    .fav-line-chip .fav-num{min-width:34px;height:32px;padding:0 8px;box-sizing:border-box;border-radius:9px;background:var(--green-900);color:#fff;display:grid;place-items:center;font-weight:800}
+    .saved-group{grid-column:1/-1;margin:10px 0 0;font-size:calc(14px * var(--text-scale));font-weight:800;color:var(--muted)}
+    .saved-group:first-child{margin-top:0}
+    #ctLineFav[aria-pressed="true"]{background:#fbf1dc;border-color:#e3c98f;color:#6b4a0b}
+    /* ===== Controlli mappa stile Maps (maptools.js) ===== */
+    .mt-map .leaflet-control-zoom{display:none}
+    .mt-controls{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+    .leaflet-bottom.leaflet-right .mt-controls{margin:0 10px 26px 0}
+    .leaflet-top.leaflet-right .mt-controls{margin:10px 10px 0 0}
+    .mt-group{display:flex;flex-direction:column;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(22,52,40,.22);background:#fff}
+    .mt-group .mt-btn{border-radius:0;box-shadow:none}
+    .mt-group .mt-btn+.mt-btn{border-top:1px solid #e3e8e4}
+    .mt-btn{width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#173d32;display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 10px rgba(22,52,40,.22);padding:0}
+    .mt-btn svg{width:22px;height:22px}
+    .mt-btn:hover{background:#f1f5f2}
+    .mt-btn:disabled{color:#a9b5ad;cursor:default}
+    .mt-btn:focus-visible{outline:3px solid var(--focus,#1769aa);outline-offset:2px}
+    .mt-locate .mt-fill{fill:none}
+    .mt-locate[data-mode="searching"]{color:#1769aa}
+    .mt-locate[data-mode="searching"] svg{animation:mt-spin 1.4s linear infinite}
+    .mt-locate[data-mode="free"]{color:#1769aa}
+    .mt-locate[data-mode="follow"]{color:#1769aa;background:#e3eefa}
+    .mt-locate[data-mode="follow"] .mt-fill,.mt-locate[data-mode="free"] .mt-fill{fill:currentColor}
+    @keyframes mt-spin{to{transform:rotate(360deg)}}
+    .mt-me{pointer-events:none}
+    .mt-me-dot{position:absolute;left:13px;top:13px;width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.35)}
+    .mt-me-cone{position:absolute;left:0;top:0;width:44px;height:44px;transform-origin:50% 50%;background:conic-gradient(from -28deg at 50% 50%,rgba(26,115,232,.38) 0deg,rgba(26,115,232,0) 56deg,transparent 56deg);border-radius:50%;-webkit-mask:radial-gradient(circle at 50% 50%,#000 60%,transparent 61%);mask:radial-gradient(circle at 50% 50%,#000 60%,transparent 61%)}
+    .mt-me-cone[hidden]{display:none}
+    path.mt-acc{fill:#1a73e8;fill-opacity:.12;stroke:#1a73e8;stroke-opacity:.35}
+    .mt-chip{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:800;max-width:calc(100% - 120px);padding:8px 14px;border-radius:999px;background:#fff;color:#17231e;font-size:calc(13px * var(--text-scale));font-weight:700;line-height:1.3;box-shadow:0 2px 10px rgba(22,52,40,.22);text-align:center;pointer-events:none}
+    .mt-chip.busy::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;vertical-align:-1px;border-radius:50%;border:2px solid #173d32;border-right-color:transparent;animation:mt-spin .8s linear infinite}
+    .mt-hint{position:absolute;inset:0;z-index:850;display:grid;place-items:center;background:rgba(23,35,30,.5);color:#fff;font-size:calc(17px * var(--text-scale));font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s}
+    .mt-hint.show{opacity:1}
+    .leaflet-control-scale-line{border-color:#53635c;color:#17231e;background:rgba(255,255,255,.85);font-size:calc(11px * var(--text-scale))}
+    .mt-full{position:fixed!important;inset:0!important;z-index:5000!important;margin:0!important;border-radius:0!important;max-width:none!important;width:auto!important;height:auto!important;display:flex!important;flex-direction:column;background:var(--bg,#f5f6f2)}
+    .mt-full .map-canvas,.mt-full .leaflet-container{flex:1 1 auto!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;border-radius:0!important}
+    .mt-full.leaflet-container{height:100%!important;max-height:none!important}
+    .mt-full>:not(.map-canvas):not(.leaflet-container):not(.map-head):not(header){display:none!important}
+    html.mt-noscroll,html.mt-noscroll body{overflow:hidden}
+    body.dark-mode .mt-btn,body.dark-mode .mt-group,body.dark-mode .mt-chip{background:#1d3529;color:#eef4ef}
+    body.dark-mode .mt-btn:disabled{color:#62786b}
+    @media (prefers-reduced-motion:reduce){.mt-locate[data-mode="searching"] svg,.mt-chip.busy::before{animation:none}.mt-hint{transition:none}}
     /* ===== Nuova grafica (19/12/2026): interruttore Sardegna/Roma, barra mobile a 5 voci, intestazione compatta ===== */
     .scope-switch{display:flex;gap:2px;padding:4px;background:var(--sand-100);border:1px solid var(--line);border-radius:999px;flex:0 0 auto}
     .scope-btn{border:0;min-height:40px;padding:0 16px;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:calc(14px * var(--text-scale));font-weight:650;cursor:pointer;white-space:nowrap}
@@ -1172,6 +1227,7 @@
               <button class="btn btn-primary" id="lineSearchButton" type="submit">Cerca linee</button>
             </div>
           </form>
+          <div id="lineFavs" class="fav-lines" hidden><h2 class="fav-lines-title">Le tue linee</h2><div class="fav-lines-list" id="lineFavsList"></div></div>
           <p id="lineSearchStatus" class="status-note" role="status" aria-live="polite">I risultati dipendono dalle linee presenti nei feed GTFS degli operatori.</p>
           <div id="lineResults" class="line-results"><div class="empty-state" style="grid-column:1/-1"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19V5m14 14V5M5 8h14M5 16h14"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/></svg></span><div><strong>Cerca una linea</strong><p>Puoi cercare per numero, nome o destinazione.</p></div></div></div>
         </section>
@@ -1408,12 +1464,13 @@
               <label class="check-label"><input type="checkbox" name="ctMode" value="metro" checked> Metro</label>
               <label class="check-label"><input type="checkbox" name="ctMode" value="altro" checked> Altro</label>
             </div>
+            <div id="ctLineFavs" class="fav-lines" hidden><h3 class="fav-lines-title">Le tue linee</h3><div class="fav-lines-list" id="ctLineFavsList"></div></div>
             <div class="ct-line-grid" id="ctLineGrid" aria-live="polite"></div>
           </section>
           <section class="panel page-card ct-line-detail" id="ctLineDetail" aria-labelledby="ctLineTitle" hidden>
             <div class="board-heading">
               <div><h2 id="ctLineTitle">Linea</h2><p id="ctLineSub"></p></div>
-              <div class="board-actions"><button type="button" class="refresh-button" id="ctLineRefresh">Aggiorna</button></div>
+              <div class="board-actions"><button type="button" class="refresh-button" id="ctLineFav" aria-pressed="false">Salva linea</button><button type="button" class="refresh-button" id="ctLineRefresh">Aggiorna</button></div>
             </div>
             <div class="ct-seg ct-dir" id="ctLineDirs" role="group" aria-label="Direzione"></div>
             <div id="ctLineAlerts"></div>

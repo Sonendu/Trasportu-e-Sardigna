@@ -60,3 +60,10 @@ npx supabase functions deploy continente --project-ref jayhcjuufgmtxrtpxwop
   le usa finché non arriva una fonte che le includa.
 - Il feed TripUpdates di Roma è stato verificato dal vivo (previsioni e affollamento
   presenti; feed Alerts a volte vuoto).
+
+## Preferiti e mappe (19/12/2026 sera)
+
+- **Fermate e linee preferite** di ogni città restano solo sul dispositivo: `ct-fav-<città>` (fermate, max 12) e `ct-favline-<città>` (linee, max 20: `id`, `short`, `long`, `mode`, colori). «Salva linea» è nel dettaglio linea (`#ctLineFav`), «Le tue linee» in cima alla scheda Linee (`#ctLineFavs`).
+- `initContinente()` espone `localFavorites()`, `openStop(f)`, `openLine(id)`: la pagina Profilo del sito (`renderFavorites` in `main.js`) mostra i preferiti di Roma nel gruppo «Roma · su questo dispositivo» e li apre passando a Roma. Ogni modifica emette l'evento `tes:favorites` su `window`.
+- Le mappe usano i controlli comuni di `maptools.js` (vedi `docs/MAPPE.md`); `near` = 40 km dal centro della città.
+

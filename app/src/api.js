@@ -416,17 +416,61 @@ async function nominatim(params, timeoutMs = 5000) {
   }
 }
 
-function geoPlace(row) {
+// Numero civico: «Via Roma 10», «Via Roma, 10», «Via Roma n. 10/A, Cagliari».
+// OpenStreetMap ha molti civici ma non tutti: se manca, Nominatim restituisce
+// la via (o niente). Si cerca prima col civico, poi la sola via, e la voce
+// mostra sempre il civico scritto, segnalando quando il punto è indicativo.
+const ROAD_NUMBER_RE = /\b(s\.?s\.?|s\.?p\.?|strada (statale|provinciale)|km|statale|provinciale)\s*$/i
+export function splitHouseNumber(term) {
+  const text = String(term || '').trim().replace(/\s+/g, ' ')
+  // «Via Roma, 10[, Cagliari]» -> «Via Roma 10[, Cagliari]»
+  const joined = text.replace(/^([^,]*[a-zà-ú'.)])\s*,\s*((?:n\.?\s*|nr\.?\s*|civico\s+)?\d{1,4}(?:\s?[a-z]\b|\/\s?[a-z0-9]+)?)\s*(?=,|$)/i, '$1 $2')
+  const comma = joined.indexOf(',')
+  const head = comma > 0 ? joined.slice(0, comma).trim() : joined
+  const town = comma > 0 ? joined.slice(comma + 1).trim() : ''
+  const NUM = "(\\d{1,4}(?:\\s?[a-z]\\b|\\/\\s?[a-z0-9]+)?)"
+  let m = head.match(new RegExp(`^(.*[a-zà-ú'.)])\\s+${NUM}$`, 'i'))
+  let town2 = ''
+  if (!m && !town) {
+    // «Via Dante 7 Nuoro»: comune scritto dopo il civico, senza virgola
+    m = head.match(new RegExp(`^(.*[a-zà-ú'.)])\\s+${NUM}\\s+([a-zà-ú' ]{3,})$`, 'i'))
+    if (m && /^(bis|ter|scala|int|interno|piano)\b/i.test(m[3])) m = null
+    if (m) town2 = m[3].trim()
+  }
+  const street = m ? m[1].replace(/\s+(n\.?|nr\.?|num\.?|civico)$/i, '').trim() : ''
+  // dopo «Via», «Piazza»… serve un nome: «Via 4 Novembre» non è «Via» al civico 4
+  const named = street.split(' ').filter((w) => !/^(via|viale|v\.le|piazza|p\.za|piazzale|corso|c\.so|largo|vico|vicolo|strada|località|loc\.?|lungomare|contrada|traversa)$/i.test(w))
+  if (!m || ROAD_NUMBER_RE.test(street) || !/[a-zà-ú]{3}/i.test(street) || !named.some((w) => /[a-zà-ú]{2}/i.test(w))) return null
+  const number = m[2].replace(/\s+/g, '').toUpperCase()
+  if (town2) return { street, number, town: town2, clean: `${street} ${number}, ${town2}`, streetOnly: `${street}, ${town2}` }
+  return { street, number, town, clean: `${street} ${number}${town ? `, ${town}` : ''}`, streetOnly: `${street}${town ? `, ${town}` : ''}` }
+}
+
+function geoPlace(row, wantedNumber = null) {
   const displayName = String(row.display_name || '')
   const parts = displayName.split(',').map((p) => p.trim()).filter(Boolean)
-  const label = (row.name && row.name.length > 1 && row.name !== displayName)
+  let label = (row.name && row.name.length > 1 && row.name !== displayName)
     ? row.name
     : (parts[0] || displayName)
   const t = String(row.addresstype || row.type || '')
-  const kind =
+  let kind =
     ['house', 'road', 'residential', 'tertiary', 'secondary', 'primary', 'pedestrian', 'living_street', 'unclassified', 'service', 'square'].includes(t) ? 'Indirizzo' :
     ['suburb', 'neighbourhood', 'quarter', 'village', 'town', 'city', 'municipality'].includes(t) ? 'Località' :
     'Luogo'
+  const a = row.address || {}
+  const road = a.road || a.pedestrian || a.square || a.footway || a.path || ''
+  let note = ''
+  let exact = false
+  if (a.house_number && road) {
+    // civico presente in mappa: «Via Sidney Sonnino 10» (prima l'etichetta era solo «10»)
+    label = `${road} ${a.house_number}`
+    kind = 'Indirizzo'
+    exact = !wantedNumber || String(a.house_number).replace(/\s+/g, '').toUpperCase() === wantedNumber
+  } else if (wantedNumber && road && (row.category === 'highway' || kind === 'Indirizzo')) {
+    label = `${road} ${wantedNumber}`
+    kind = 'Indirizzo'
+    note = ' · civico non in mappa, punto sulla via'
+  }
   const town = geoTown(row)
   const province = row.address?.county || row.address?.province || ''
   const context = town
@@ -435,7 +479,8 @@ function geoPlace(row) {
   return {
     kind: 'place',
     label,
-    subtitle: `${kind} · ${context || 'Sardegna'}`,
+    subtitle: `${kind} · ${context || 'Sardegna'}${note}`,
+    exact,
     town,
     lat: Number(row.lat),
     lon: Number(row.lon),
@@ -453,10 +498,16 @@ function geoPlace(row) {
 function fetchGeoTerm(term, key) {
   const run = async () => {
     try {
-      const rows = await nominatim({ q: term })
+      const house = splitHouseNumber(term)
+      const num = house?.number || null
+      const toPlace = (row) => geoPlace(row, num)
+      if (house) term = house.clean
+      let rows = await nominatim({ q: term })
+      // civico assente in OpenStreetMap: si cerca la via e si tiene il civico scritto
+      if (house && !rows.length) rows = await nominatim({ q: house.streetOnly })
       const comma = term.lastIndexOf(',')
       const typedTown = comma > 0 ? term.slice(comma + 1).trim() : ''
-      let places = rows.map(geoPlace)
+      let places = rows.map(toPlace)
       if (typedTown.length >= 3) {
         const wanted = normTown(typedTown)[0]
         const inTown = (place) => normTown(place.town).includes(wanted)
@@ -471,17 +522,18 @@ function fetchGeoTerm(term, key) {
           ) || townRows.find((row) => normTown(row.name).includes(wanted) &&
             String(row.addresstype || '') !== 'county' && String(row.addresstype || '') !== 'province')
           if (settlement) {
-            const center = geoPlace(settlement)
+            const center = toPlace(settlement)
             // la via cercata solo dentro un riquadro di ~5 km attorno al
             // comune (es. «Via Manno, Cagliari» -> Via Giuseppe Manno)
             const street = term.slice(0, comma).trim()
             const d = 0.045
-            const local = street.length >= 3
-              ? (await nominatim({
-                  q: street,
-                  viewbox: `${center.lon - d},${center.lat + d},${center.lon + d},${center.lat - d}`,
-                })).map(geoPlace).filter(inTown)
+            const box = `${center.lon - d},${center.lat + d},${center.lon + d},${center.lat - d}`
+            let local = street.length >= 3
+              ? (await nominatim({ q: street, viewbox: box })).map(toPlace).filter(inTown)
               : []
+            if (!local.length && house && house.street.length >= 3) {
+              local = (await nominatim({ q: house.street, viewbox: box })).map(toPlace).filter(inTown)
+            }
             if (local.length) {
               places = [...local, ...places]
             } else places = [{
@@ -493,6 +545,11 @@ function fetchGeoTerm(term, key) {
         }
       }
       const seen = new Set()
+      // con il civico: prima i punti esatti in mappa (a parità di comune)
+      if (house) {
+        const town0 = places[0]?.town
+        places = [...places.filter((p) => p.exact && p.town === town0), ...places.filter((p) => !(p.exact && p.town === town0))]
+      }
       places = places
         .filter((place) => place.label && Number.isFinite(place.lat) && Number.isFinite(place.lon))
         .filter((place) => {
@@ -520,14 +577,17 @@ export async function geocodeInCity(term, viewbox) {
   const cached = cityGeoCache.get(key)
   if (cached && Date.now() - cached.at < GEO_TTL_MS) return cached.places
   try {
-    const rows = await nominatim({ q: term, viewbox, bounded: '1', limit: '6' })
+    const house = splitHouseNumber(term)
+    let rows = await nominatim({ q: house ? house.clean : term, viewbox, bounded: '1', limit: '6' })
+    if (house && !rows.length) rows = await nominatim({ q: house.streetOnly, viewbox, bounded: '1', limit: '6' })
+    if (house) rows = [...rows.filter((r) => r.address?.house_number), ...rows.filter((r) => !r.address?.house_number)]
     const places = rows.map((row) => {
-      const p = geoPlace(row)
+      const p = geoPlace(row, house?.number || null)
       return { label: p.label, subtitle: String(p.subtitle || p.kind || '').replace(/ · Sardegna$/, ''), lat: Number(row.lat), lon: Number(row.lon) }
     }).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon))
       // una sola voce per luogo: stessi nome e zona entro ~400 m (tratti di strada, ingressi)
       .filter((p, i, all) => !all.slice(0, i).some((q) => q.label === p.label && q.subtitle.replace(/^\S+ · /, '') === p.subtitle.replace(/^\S+ · /, '') &&
-        Math.abs(q.lat - p.lat) < 0.004 && Math.abs(q.lon - p.lon) < 0.005))
+        ((Math.abs(q.lat - p.lat) < 0.004 && Math.abs(q.lon - p.lon) < 0.005) || p.subtitle.includes('civico non in mappa'))))
     cityGeoCache.set(key, { at: Date.now(), places })
     return places
   } catch {
@@ -831,8 +891,10 @@ async function resolvePointForRouting(point, role) {
     })
     if (Array.isArray(rows) && rows[0]) {
       const stop = dbStop(rows[0])
-      // conserva l'etichetta scelta dall'utente (es. "La mia posizione")
-      const resolved = { ...stop, label: label || stop.label }
+      // conserva l'etichetta scelta dall'utente (es. "La mia posizione");
+      // per le fermate CTM il calcolo usa l'uuid del DB, non il codice GTFS
+      // (prima: «invalid input syntax for type uuid» partendo da un indirizzo di Cagliari)
+      const resolved = { ...stop, label: label || stop.label, ...(stop.db_stop_id ? { stop_id: stop.db_stop_id } : {}) }
       return {
         stop: resolved,
         walkFrom: {

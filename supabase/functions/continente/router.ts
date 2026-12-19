@@ -115,9 +115,10 @@ function earliestTrip(ix: CityIndex, p: number, pos: number, after: number, days
 type Leg = Record<string, unknown>
 
 export type PlanOptions = { fromLat: number; fromLon: number; toLat: number; toLon: number; time: number; arriveBy?: boolean; maxResults?: number }
+const NO_BAN: ReadonlySet<number> = new Set()
 
 // Una ricerca RAPTOR: restituisce le soluzioni Pareto (arrivo, numero di mezzi)
-function raptor(ix: CityIndex, o: PlanOptions, t0: number, days: Day[], delayOf: DelayFn) {
+function raptor(ix: CityIndex, o: PlanOptions, t0: number, days: Day[], delayOf: DelayFn, banned: ReadonlySet<number> = NO_BAN) {
   const n = ix.stopLat.length
   const foot = footpaths(ix)
   const access = stopsNear(ix, o.fromLat, o.fromLon, ACCESS_RADIUS)
@@ -151,7 +152,7 @@ function raptor(ix: CityIndex, o: PlanOptions, t0: number, days: Day[], delayOf:
       if (!marked[s]) continue
       for (let i = ix.stopPatOff[s]; i < ix.stopPatOff[s + 1]; i++) {
         const p = ix.stopPatPairs[i * 2], pos = ix.stopPatPairs[i * 2 + 1]
-        if (pos === ix.spScount[p] - 1) continue
+        if (pos === ix.spScount[p] - 1 || (banned.size && banned.has(ix.spRoute[p]))) continue
         const cur = Q.get(p)
         if (cur === undefined || pos < cur) Q.set(p, pos)
       }
@@ -241,46 +242,88 @@ export function plan(ix: CityIndex, rt: Realtime | null, o: PlanOptions) {
     }
     return d
   }
-  // più ricerche successive: la prima soluzione, poi quelle che partono dopo
-  for (let run = 0; run < 4 && itineraries.length < (o.maxResults ?? 5); run++) {
-    const r = raptor(ix, o, t0, days, delayOf)
-    if (!r.results.length) { if (!r.access.length || !r.egress.length) noStops = true; break }
+  const want = Math.min(Math.max(o.maxResults ?? 6, 1), 10)
+  const started = Date.now()
+  const budgetOk = () => Date.now() - started < 1200 // margine sul limite di CPU dell'Edge
+  // aggiunge le soluzioni di una ricerca; restituisce l'uscita di casa più presto
+  // deno-lint-ignore no-explicit-any
+  const collect = (r: any) => {
     let firstLeave = INF
     for (const res of r.results) {
       const legs = rebuild(ix, rt, r, res, o, days, rtOk, now)
       if (!legs) continue
       firstLeave = Math.min(firstLeave, legs[0].start as number)
-      const sig = legs.filter((l) => l.mode === 'transit').map((l) => `${l.trip_id}@${(l.from as { id: string }).id}`).join('|')
-      if (seen.has(sig)) continue
-      seen.add(sig)
+      const transit = legs.filter((l) => l.mode === 'transit')
+      if (!transit.length) continue
+      const sig = transit.map((l) => `${l.trip_id}@${(l.from as { id: string }).id}`).join('|')
       const dep = legs[0].start as number
+      // stesse linee agli stessi minuti (altra fermata o altra corsa gemella): una sola
+      const twin = `${transit.map((l) => (l.route as { short: string }).short).join('+')}|${Math.floor(dep / 60)}|${Math.floor((legs[legs.length - 1].end as number) / 60)}`
+      if (seen.has(sig) || seen.has(twin)) continue
+      seen.add(sig); seen.add(twin)
       const walkM = legs.filter((l) => l.mode === 'walk').reduce((a, l) => a + (l.distance_m as number), 0)
       itineraries.push({
         departure: dep,
         arrival: legs[legs.length - 1].end,
         duration_s: (legs[legs.length - 1].end as number) - dep,
-        transfers: legs.filter((l) => l.mode === 'transit').length - 1,
+        transfers: transit.length - 1,
         walk_m: walkM,
         live: legs.some((l) => l.status === 'live'),
+        key: sig,
+        lines: transit.map((l) => (l.route as { short: string }).short).join('+'),
+        routes: transit.map((l) => (l.route as { id: string }).id),
         legs,
       })
     }
+    return firstLeave
+  }
+  // 1) soluzioni che partono via via più tardi (come «partenze successive» di Maps)
+  for (let run = 0; run < 8 && budgetOk(); run++) {
+    const r = raptor(ix, o, t0, days, delayOf)
+    if (!r.results.length) { if (!r.access.length || !r.egress.length) noStops = true; break }
+    const firstLeave = collect(r)
     if (firstLeave === INF) break
-    // la ricerca successiva parte un minuto dopo l'uscita di casa della migliore
-    t0 = Math.max(t0 + 60, firstLeave + 60)
+    // +61 s: chi esce più tardi arriva alla fermata dopo la partenza di quella corsa
+    t0 = Math.max(t0 + 60, firstLeave + 61)
+    const distinctLines = new Set(itineraries.map((x) => x.lines)).size
+    if (itineraries.length >= want + 2 && distinctLines >= 2) break
+  }
+  // 2) alternative con altre linee: si escludono quelle della soluzione migliore
+  if (itineraries.length && budgetOk()) {
+    const best = [...itineraries].sort((x, y) => (x.arrival as number) - (y.arrival as number))[0]
+    const toIdx = (ids: string[]) => ids.map((id) => ix.routeIdMap.get(id)).filter((x): x is number => x != null)
+    const ban = new Set(toIdx(best.routes as string[]))
+    for (let alt = 0; alt < 2 && budgetOk(); alt++) {
+      const r = raptor(ix, o, o.time, days, delayOf, ban)
+      if (!r.results.length) break
+      const before = itineraries.length
+      collect(r)
+      if (itineraries.length === before) break
+      for (const x of itineraries.slice(before)) for (const id of toIdx(x.routes as string[])) ban.add(id)
+    }
   }
   itineraries.sort((a, b) => (a.arrival as number) - (b.arrival as number) || (a.transfers as number) - (b.transfers as number))
-  // scarta le soluzioni dominate (arrivano dopo con più cambi e partono prima)
+  // scarta le soluzioni peggiori in tutto: partono prima, arrivano dopo, con almeno gli stessi cambi
   const kept = itineraries.filter((it, i) => !itineraries.some((o2, j) => j !== i &&
     (o2.arrival as number) <= (it.arrival as number) && (o2.departure as number) >= (it.departure as number) &&
-    (o2.transfers as number) <= (it.transfers as number) && ((o2.arrival as number) < (it.arrival as number) || (o2.departure as number) > (it.departure as number) || (o2.transfers as number) < (it.transfers as number))))
-  // via le soluzioni molto peggiori della migliore (es. bus notturni ore dopo)
+    (o2.transfers as number) <= (it.transfers as number) && (o2.walk_m as number) <= (it.walk_m as number) + 200 &&
+    ((o2.arrival as number) < (it.arrival as number) || (o2.departure as number) > (it.departure as number) || (o2.transfers as number) < (it.transfers as number))))
+  // via le soluzioni assurde (es. bus notturni ore dopo, giri lunghissimi)
   if (kept.length) {
     const bestArr = Math.min(...kept.map((x) => x.arrival as number))
     const bestDur = Math.min(...kept.map((x) => x.duration_s as number))
-    const limit = bestArr + Math.max(2700, bestDur * 0.5)
-    for (let i = kept.length - 1; i >= 0; i--) if ((kept[i].arrival as number) > limit) kept.splice(i, 1)
+    for (let i = kept.length - 1; i >= 0; i--) {
+      const x = kept[i]
+      if ((x.arrival as number) > bestArr + Math.max(3600, bestDur) || (x.duration_s as number) > bestDur * 2 + 900) kept.splice(i, 1)
+    }
   }
+  // varietà: prima la migliore di ogni combinazione di linee, poi le partenze successive
+  const pick: Array<Record<string, unknown>> = []
+  const byLines = new Set<string>()
+  for (const x of kept) if (!byLines.has(x.lines as string)) { byLines.add(x.lines as string); pick.push(x) }
+  for (const x of kept) if (!pick.includes(x)) pick.push(x)
+  const out = pick.slice(0, want).sort((a, b) => (a.arrival as number) - (b.arrival as number) || (a.departure as number) - (b.departure as number))
+  for (const x of out) { delete x.routes }
   const walkOnly = direct <= 2500 ? { distance_m: Math.round(direct * WALK_FACTOR), duration_s: walkSecs(direct) } : null
   return {
     from: { lat: o.fromLat, lon: o.fromLon },
@@ -289,7 +332,7 @@ export function plan(ix: CityIndex, rt: Realtime | null, o: PlanOptions) {
     realtime: rtStatus ?? null,
     walk_only: walkOnly,
     no_stops_nearby: noStops,
-    itineraries: kept.slice(0, o.maxResults ?? 5),
+    itineraries: out,
   }
 }
 

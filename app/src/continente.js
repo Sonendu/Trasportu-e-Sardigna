@@ -831,7 +831,9 @@ export function initContinente({ announce } = {}) {
     try {
       const res = await api.plan(st.city, from, to, time)
       plan.result = { ...res, fromLabel: from.label, toLabel: to.label }
-      if (!silent) plan.selected = 0
+      plan.points = { from, to }
+      if (!silent) { plan.selected = 0; plan.extra = [] }
+      else plan.extra = (plan.extra || []).filter((x) => x.departure >= nowS() - 60)
       renderPlan()
       rtStatusText(res.realtime)
       if (!silent) say(`${res.itineraries.length} soluzioni trovate.`)
@@ -857,11 +859,43 @@ export function initContinente({ announce } = {}) {
     return { sched, live, when: live ?? sched }
   }
 
+  // soluzioni della ricerca + quelle aggiunte con «Soluzioni successive», senza doppioni
+  function planList() {
+    const seen = new Set(), out = []
+    for (const x of [...(plan.result?.itineraries || []), ...(plan.extra || [])]) {
+      const k = x.key || `${x.departure}|${x.arrival}|${x.lines}`
+      if (seen.has(k)) continue
+      seen.add(k); out.push(x)
+    }
+    return out.sort((a, b) => a.arrival - b.arrival || a.departure - b.departure)
+  }
+
+  async function loadMorePlans(btn) {
+    const its = planList()
+    if (!its.length || !plan.points) return
+    const time = Math.max(...its.map((x) => x.departure)) + 60
+    btn.disabled = true
+    btn.textContent = 'Cerco…'
+    try {
+      const res = await api.plan(st.city, plan.points.from, plan.points.to, time)
+      const keys = new Set(its.map((x) => x.key))
+      const add = (res.itineraries || []).filter((x) => !keys.has(x.key))
+      plan.extra = [...(plan.extra || []), ...add]
+      renderPlan()
+      say(add.length ? `${add.length} soluzioni in più, con partenze successive.` : 'Nessun\u2019altra soluzione nelle prossime ore.')
+      if (!add.length) { btn.disabled = true; btn.textContent = 'Nessun\u2019altra soluzione' }
+    } catch (e) {
+      btn.disabled = false
+      btn.textContent = 'Riprova: soluzioni successive'
+      say(e.message)
+    }
+  }
+
   function renderPlan() {
     const r = plan.result
     const box = $id('ctPlanResults')
     box.replaceChildren()
-    const its = r.itineraries || []
+    const its = planList()
     $id('ctPlanMeta').textContent = `${r.fromLabel} → ${r.toLabel}`
     if (r.walk_only && r.walk_only.distance_m <= 1200) {
       const w = el('div', 'ct-meta')
@@ -906,6 +940,10 @@ export function initContinente({ announce } = {}) {
       card.addEventListener('click', () => { plan.selected = i; renderPlan(); if (window.innerWidth < 880) $id('ctPlanDetail').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }) })
       box.append(card)
     })
+    const more = el('button', 'ct-plan-more', 'Soluzioni successive')
+    more.type = 'button'
+    more.addEventListener('click', () => loadMorePlans(more))
+    box.append(more)
     renderItinerary(its[Math.min(plan.selected, its.length - 1)])
   }
 

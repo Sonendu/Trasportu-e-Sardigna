@@ -47,9 +47,11 @@ npx supabase functions deploy continente --project-ref jayhcjuufgmtxrtpxwop
 
 ## Da sapere
 
-- Viaggio A→B: si parte dall'orario programmato; per le corse seguite dal gestore il
+- Viaggio A→B: fino a 6 soluzioni (stile Maps): partenze successive (fino a 8 ricerche, +61 s dopo l'uscita della precedente) + 2 ricerche «alternative» che escludono le linee della soluzione migliore; prima la migliore di ogni combinazione di linee, poi le altre; pulsante «Soluzioni successive» nel sito (`time` = ultima partenza + 60 s). Budget 1,2 s di calcolo.
+- Si parte dall'orario programmato; per le corse seguite dal gestore il
   calcolo usa già i ritardi/anticipi live (una coincidenza persa per un anticipo non
   viene proposta). Le tratte con previsione live sono in verde.
+- Numeri civici (Sardegna e Roma): `splitHouseNumber` in `api.js`; se OpenStreetMap non ha il civico si usa la via e la voce dice «civico non in mappa, punto sulla via».
 - Indirizzi nella scheda Viaggio: `geocodeInCity` in `app/src/api.js` (Nominatim, stessa
   coda da 1 richiesta/s di `geocodePlaces`, riquadro della città); le fermate si cercano
   nell'indice (`op=search`).

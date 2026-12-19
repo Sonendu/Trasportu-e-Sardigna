@@ -4,6 +4,7 @@
 
 import L from 'leaflet'
 import { CITIES, continenteApi as api } from './continente-api.js'
+import { getPosition, blockedHelp } from './geo.js'
 
 const $id = (id) => document.getElementById(id)
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false
@@ -364,11 +365,11 @@ export function initContinente({ announce } = {}) {
         btn.disabled = false
         btn.textContent = 'Vicino a me'
       }
-    }, () => {
+    }, (err) => {
       btn.disabled = false
       btn.textContent = 'Vicino a me'
-      $id('ctListMeta').textContent = 'Non è stato possibile leggere la posizione: cerca la fermata per nome o numero.'
-    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
+      $id('ctListMeta').textContent = err.code === 1 ? blockedHelp() : 'Non è stato possibile leggere la posizione: attiva la localizzazione del telefono o cerca la fermata per nome o numero.'
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 })
   }
 
   function stopCard(s) {
@@ -715,7 +716,20 @@ export function initContinente({ announce } = {}) {
   function placeInput(input, box, side) {
     let timerStops = 0, timerGeo = 0, idx = -1, items = []
     const close = () => { box.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); idx = -1 }
-    const choose = (p) => { plan[side] = p; input.value = p.label; close() }
+    const choose = (p) => {
+      close()
+      if (p.kind !== 'mypos') { plan[side] = p; input.value = p.label; return }
+      // la richiesta parte subito dal tocco: così il browser mostra l'avviso di consenso
+      const err = $id('ctPlanError')
+      err.textContent = ''
+      input.value = 'Cerco la tua posizione…'
+      locate().then((pos) => {
+        plan[side] = { ...MY_POS, ...pos, at: Date.now() }
+        input.value = MY_POS.label
+        const c = cityCfg()
+        if (haversine(pos.lat, pos.lon, c.center[0], c.center[1]) > 40000) err.textContent = `Sei lontano da ${c.name}: per il viaggio scegli un punto in città.`
+      }).catch((e) => { plan[side] = null; input.value = ''; err.textContent = e.message })
+    }
     function render(stops, places, pendingGeo) {
       items = [MY_POS, ...stops.map((s) => ({ label: s.name, sub: `Fermata${s.code ? ` · palina ${s.code}` : ''}${s.lines?.length ? ` · ${s.lines.slice(0, 6).map((l) => l.short).join(' ')}` : ''}`, lat: s.lat, lon: s.lon, kind: 'stop' })), ...places.map((p) => ({ label: p.label, sub: p.subtitle || 'Indirizzo', lat: p.lat, lon: p.lon, kind: 'place' }))]
       box.replaceChildren()
@@ -781,14 +795,8 @@ export function initContinente({ announce } = {}) {
     }
   }))
 
-  function locate() {
-    return new Promise((resolve, reject) => {
-      if (!navigator.geolocation) return reject(new Error('Posizione non disponibile su questo dispositivo.'))
-      navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
-        () => reject(new Error('Non è stato possibile leggere la posizione: scrivi un indirizzo o una fermata.')),
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
-    })
-  }
+  // posizione del telefono (messaggi chiari se è bloccata: vedi geo.js)
+  const locate = () => getPosition({ timeout: 15000 })
 
   async function resolvePoint(side, input) {
     let p = plan[side]
@@ -805,7 +813,9 @@ export function initContinente({ announce } = {}) {
     }
     if (!p) throw new Error(side === 'from' ? 'Scegli da dove parti.' : 'Scegli dove vuoi arrivare.')
     if (p.kind === 'mypos') {
-      const pos = await locate()
+      // posizione già letta al tocco: si rilegge solo se ha più di 2 minuti
+      const pos = p.lat != null && Date.now() - (p.at || 0) < 120000 ? { lat: p.lat, lon: p.lon } : await locate()
+      if (p.lat == null || Date.now() - (p.at || 0) >= 120000) plan[side] = { ...MY_POS, ...pos, at: Date.now() }
       const c = cityCfg()
       if (haversine(pos.lat, pos.lon, c.center[0], c.center[1]) > 40000) throw new Error(`Sei lontano da ${c.name}: scegli un punto di partenza in città.`)
       return { ...p, ...pos }
@@ -1168,7 +1178,7 @@ export function initContinente({ announce } = {}) {
       const far = haversine(p.coords.latitude, p.coords.longitude, c.center[0], c.center[1]) > 40000
       map.setView(far ? c.center : [p.coords.latitude, p.coords.longitude], 16)
       if (far) $id('ctMapMeta').textContent = `Sei lontano da ${c.name}: la mappa resta sul centro.`
-    }, () => {}, { timeout: 10000 })
+    }, (err) => { $id('ctMapMeta').textContent = err.code === 1 ? blockedHelp() : 'Non è stato possibile leggere la posizione.' }, { timeout: 15000 })
   })
 
   async function loadBigMap() {

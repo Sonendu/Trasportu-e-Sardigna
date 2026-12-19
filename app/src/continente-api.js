@@ -41,7 +41,8 @@ const bboxOf = (b) => [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map
 export const continenteApi = {
   meta: (city) => call(city, 'meta'),
   search: (city, q, opts) => call(city, 'search', { q }, opts).then((r) => r.stops || []),
-  nearby: (city, lat, lon, radius = 700) => call(city, 'nearby', { lat, lon, radius }).then((r) => r.stops || []),
+  // coordinate arrotondate a ~10 m: bastano per fermate e percorsi e riducono il dettaglio inviato
+  nearby: (city, lat, lon, radius = 700) => call(city, 'nearby', { lat: +lat.toFixed(4), lon: +lon.toFixed(4), radius }).then((r) => r.stops || []),
   stopsInBounds: (city, bounds) => call(city, 'stops', { bbox: bboxOf(bounds) }).then((r) => r.stops || []),
   board: (city, id, minutes = 120) => call(city, 'stop', { id, minutes }),
   trip: (city, id, date) => call(city, 'trip', { id, date }),
@@ -49,6 +50,6 @@ export const continenteApi = {
   line: (city, id) => call(city, 'line', { id }),
   vehiclesInBounds: (city, bounds) => call(city, 'vehicles', { bbox: bboxOf(bounds) }),
   alerts: (city) => call(city, 'alerts'),
-  plan: (city, from, to, time) => call(city, 'plan', { from: `${from.lat.toFixed(6)},${from.lon.toFixed(6)}`, to: `${to.lat.toFixed(6)},${to.lon.toFixed(6)}`, time }),
+  plan: (city, from, to, time) => call(city, 'plan', { from: `${from.lat.toFixed(4)},${from.lon.toFixed(4)}`, to: `${to.lat.toFixed(4)},${to.lon.toFixed(4)}`, time }),
   geocode: (city, term) => geocodeInCity(term, (CITIES.find((c) => c.id === city) || CITIES[0]).viewbox),
 }

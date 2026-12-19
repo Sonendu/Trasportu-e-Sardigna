@@ -17,6 +17,7 @@
 <main id="contenuto">
   <nav class="crumb" aria-label="Percorso"><a href="/">Home</a> / Cookie e tecnologie analoghe</nav>
 
+<p><strong>Ultimo aggiornamento:</strong> 19 dicembre 2026.</p>
 <p class="lead">Questa pagina riassume l'uso di cookie e tecnologie analoghe da parte di Trasportu e Sardigna, ai sensi degli artt. 122 e 123 del D.Lgs. 196/2003, del provvedimento del Garante dell'8 maggio 2014 e delle linee guida del 10 giugno 2021. I dettagli completi sono nell'<a href="privacy.html">Informativa privacy</a>.</p>
 
 <h2>1. Cookie: nessuno</h2>
@@ -30,6 +31,8 @@
 <tr><td><code>tes:favorites</code></td><td>Preferiti (fermate, linee, viaggi) salvati senza account</td><td>Funzione richiesta dall'utente; resta solo sul dispositivo</td></tr>
 <tr><td><code>tes:accessibility</code></td><td>Preferenze di accessibilità e aspetto (testo grande, contrasto, animazioni ridotte, modalità scura)</td><td>Impostazioni dell'utente, solo sul dispositivo</td></tr>
 <tr><td><code>tes:session</code></td><td>Token di sessione dell'account (accesso e aggiornamento)</td><td>Strettamente necessario all'autenticazione; revocabile con il logout</td></tr>
+<tr><td><code>ct-city</code>, <code>ct-sort</code></td><td>«Viaggia in continente»: città scelta e ordinamento del tabellone</td><td>Impostazioni dell'utente, solo sul dispositivo</td></tr>
+<tr><td><code>ct-fav-&lt;città&gt;</code>, <code>ct-last-&lt;città&gt;</code></td><td>«Viaggia in continente»: fermate preferite e ultima fermata aperta (es. <code>ct-fav-roma</code>)</td><td>Funzione richiesta dall'utente; resta solo sul dispositivo</td></tr>
 <tr><td>Cache del service worker (PWA)</td><td>Shell dell'applicazione (pagine, stili, codice)</td><td>Funzionamento offline e installazione dell'app; orari, dati e cartografie non vengono mai messi in cache</td></tr>
 </tbody>
 </table>
@@ -38,11 +41,11 @@
 <h2>3. Servizi esterni raggiunti dal browser</h2>
 <ul>
 <li><strong>Cartografia OpenStreetMap:</strong> le immagini della mappa sono caricate dai server pubblici di OpenStreetMap Foundation; la comunicazione avviene tra browser e server secondo il normale funzionamento del web (il server riceve l'indirizzo IP della richiesta, come per ogni pagina web). Il gestore non aggiunge strumenti di tracciamento.</li>
-<li><strong>Geocodifica Nominatim:</strong> solo quando si cerca un luogo che non è una fermata, il testo cercato è inviato al servizio pubblico Nominatim per ottenerne le coordinate, limitatamente alla Sardegna.</li>
+<li><strong>Geocodifica Nominatim:</strong> solo quando si cerca un luogo che non è una fermata, il testo cercato (anche con numero civico) è inviato al servizio pubblico Nominatim per ottenerne le coordinate, limitatamente alla Sardegna o, in «Viaggia in continente», alla città scelta.</li>
 </ul>
 
 <h2>4. Geolocalizzazione</h2>
-<p>La posizione è usata solo su attivazione esplicita dell'utente e previo permesso del browser (che la disciplina ai sensi della normativa applicabile). Il flusso è descritto nell'<a href="privacy.html">Informativa privacy</a>, punti 2.4 e seguenti. La geolocalizzazione del browser non è un cookie.</p>
+<p>La posizione è usata solo su attivazione esplicita dell'utente (tocco su «Usa la mia posizione», «📍 La mia posizione», «Fermate vicine» o «Vicino a me») e previo permesso del browser (che la disciplina ai sensi della normativa applicabile); non viene mai letta all'apertura del sito. Il permesso non è salvato dal sito ma dal browser, che lo può revocare in ogni momento. Il flusso è descritto nell'<a href="privacy.html">Informativa privacy</a>, punti 2.4 e seguenti. La geolocalizzazione del browser non è un cookie.</p>
 
 <h2>5. Se in futuro cambia qualcosa</h2>
 <p>Se venissero introdotti cookie o strumenti non strettamente necessari (ad es. statistiche di uso o funzioni di terze parti), l'informativa sarà aggiornata e il consenso sarà raccolto preventivamente secondo la legge, prima della loro attivazione.</p>

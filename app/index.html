@@ -165,6 +165,8 @@
     .place-field label{position:absolute;left:39px;top:4px;font-size:calc(.65rem * var(--text-scale));color:var(--muted);font-weight:750;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
     .place-field input{width:100%;min-height:55px;height:55px;padding:20px 8px 4px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font-size:calc(1rem * var(--text-scale));font-weight:700}
     body.dark-mode .place-field input{background:transparent}
+    .place-field .field-error{grid-column:2/-1;margin:2px 0 0;line-height:1.4;overflow-wrap:anywhere}
+    .place-field .field-error:empty{min-height:0;margin:0}
     .place-field input::placeholder{color:#65736a;opacity:1;font-weight:550}
     .place-field input:focus{border-bottom:2px solid var(--green-800);box-shadow:none}
     .swap-button{width:46px;height:46px;border:1px solid var(--line);color:var(--green-900);border-radius:50%;background:var(--surface-soft);display:grid;place-items:center}

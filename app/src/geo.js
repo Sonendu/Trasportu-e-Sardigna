@@ -11,7 +11,10 @@ export function blockedHelp() {
   if (isIOS()) {
     return 'La posizione è bloccata. Su iPhone: Impostazioni › Privacy e sicurezza › Localizzazione (attiva), poi Safari (o il browser che usi) › «Mentre usi l’app»; in Safari tocca «aA» accanto all’indirizzo › Impostazioni sito web › Posizione › Consenti. Poi riprova.'
   }
-  return 'La posizione è bloccata per questo sito. Tocca il lucchetto (o ⓘ) accanto all’indirizzo › Autorizzazioni › Posizione › Consenti, e controlla che la localizzazione del telefono sia attiva. Poi riprova.'
+  if (/Android/i.test(navigator.userAgent)) {
+    return 'Il telefono non dà la posizione a questo sito. 1) Tocca ⓘ o il lucchetto accanto all’indirizzo › Autorizzazioni › Posizione › Consenti. 2) Se è già consentita: Impostazioni del telefono › App › Chrome (o il browser che usi) › Autorizzazioni › Posizione › Consenti, e attiva la Geolocalizzazione. Poi ricarica la pagina e riprova.'
+  }
+  return 'La posizione è bloccata per questo sito. Tocca il lucchetto (o ⓘ) accanto all’indirizzo › Autorizzazioni › Posizione › Consenti, e controlla che la localizzazione del dispositivo sia attiva. Poi riprova.'
 }
 
 // Stato del permesso senza chiedere nulla: 'granted' | 'prompt' | 'denied' | 'unknown'

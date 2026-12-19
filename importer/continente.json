@@ -1,0 +1,21 @@
+{
+  "_nota": "Città della sezione «Viaggia in continente». Unica fonte degli URL: build_city_index.py li copia nell'intestazione dell'indice e l'Edge Function «continente» li legge da lì. L'indice (orari compatti, fuori dal database) è ricostruito ogni notte dal workflow continente-index e pubblicato come asset della release GitHub «continente-<id>». URL verificati il 19/12/2026.",
+  "cities": [
+    {
+      "id": "roma",
+      "name": "Roma",
+      "region": "Lazio",
+      "center": [41.8986, 12.4769],
+      "operators": "ATAC · Roma TPL · Metro",
+      "static_url": "https://romamobilita.it/sites/default/files/rome_static_gtfs.zip",
+      "rt": {
+        "trip_updates": "https://romamobilita.it/sites/default/files/rome_rtgtfs_trip_updates_feed.pb",
+        "vehicle_positions": "https://romamobilita.it/sites/default/files/rome_rtgtfs_vehicle_positions_feed.pb",
+        "alerts": "https://romamobilita.it/sites/default/files/rome_rtgtfs_service_alerts_feed.pb"
+      },
+      "source_name": "Roma Servizi per la Mobilità",
+      "source_page": "https://romamobilita.it/it/tecnologie/open-data",
+      "license_url": "https://romamobilita.it/it/tecnologie/open-data/dataset"
+    }
+  ]
+}

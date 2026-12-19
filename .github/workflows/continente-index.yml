@@ -1,0 +1,60 @@
+name: continente-index
+
+# «Viaggia in continente»: ricostruisce ogni notte l'indice orari compatto di
+# ogni città (importer/continente.json) e lo pubblica come asset della release
+# «continente-<città>». L'Edge Function «continente» lo legge da lì: nessun
+# dato nel database, nessun segreto oltre al GITHUB_TOKEN del workflow.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 03:20 UTC = 04:20 ora italiana (05:20 in estate), prima di import-feeds
+    - cron: "20 3 * * *"
+  push:
+    branches: [main]
+    paths:
+      - importer/build_city_index.py
+      - importer/continente.json
+      - .github/workflows/continente-index.yml
+
+concurrency:
+  group: continente-index
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # solo per creare/aggiornare le release continente-*
+    strategy:
+      fail-fast: false
+      matrix:
+        city: [roma]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Costruisci indice ${{ matrix.city }}
+        run: python importer/build_city_index.py --city ${{ matrix.city }}
+
+      - name: Pubblica nella release continente-${{ matrix.city }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: continente-${{ matrix.city }}
+          FILE: dist/continente/${{ matrix.city }}-index.bin.gz
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Orari ${{ matrix.city }} (Viaggia in continente)" \
+              --notes "Indice orari compatto aggiornato ogni notte dal workflow continente-index. Non è una versione del sito." \
+              --prerelease --latest=false
+          fi
+          gh release upload "$TAG" "$FILE" --clobber
+          echo "### Indice ${{ matrix.city }} pubblicato" >> "$GITHUB_STEP_SUMMARY"
+          ls -la "$FILE" >> "$GITHUB_STEP_SUMMARY"

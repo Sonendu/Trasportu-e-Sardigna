@@ -1,0 +1,50 @@
+// «Viaggia in continente»: adattatore verso l'Edge Function «continente»
+// (orari compatti + tempo reale del gestore). Nessun dato nel database.
+
+import { FUNCTIONS_BASE, ANON_KEY } from './config.js'
+
+// Città disponibili. Per aggiungerne una: voce qui + importer/continente.json
+// + CITIES nell'Edge Function.
+export const CITIES = [
+  {
+    id: 'roma',
+    name: 'Roma',
+    region: 'Lazio',
+    operators: 'ATAC · Roma TPL · Metro',
+    center: [41.8986, 12.4769],
+    source: { name: 'Roma Servizi per la Mobilità', url: 'https://romamobilita.it/it/tecnologie/open-data' },
+  },
+]
+
+const HEADERS = { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` }
+
+async function call(city, op, params = {}, { signal } = {}) {
+  const qs = new URLSearchParams({ city, op })
+  for (const [k, v] of Object.entries(params)) if (v != null && v !== '') qs.set(k, String(v))
+  let res
+  try {
+    res = await fetch(`${FUNCTIONS_BASE}/continente?${qs}`, { headers: HEADERS, signal })
+  } catch (e) {
+    if (e?.name === 'AbortError') throw e
+    throw new Error('Connessione non disponibile. Controlla la rete e riprova.')
+  }
+  let body = null
+  try { body = await res.json() } catch { /* corpo non JSON */ }
+  if (!res.ok) throw new Error(body?.error || `Servizio non disponibile (${res.status})`)
+  return body
+}
+
+const bboxOf = (b) => [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((x) => x.toFixed(5)).join(',')
+
+export const continenteApi = {
+  meta: (city) => call(city, 'meta'),
+  search: (city, q, opts) => call(city, 'search', { q }, opts).then((r) => r.stops || []),
+  nearby: (city, lat, lon, radius = 700) => call(city, 'nearby', { lat, lon, radius }).then((r) => r.stops || []),
+  stopsInBounds: (city, bounds) => call(city, 'stops', { bbox: bboxOf(bounds) }).then((r) => r.stops || []),
+  board: (city, id, minutes = 120) => call(city, 'stop', { id, minutes }),
+  trip: (city, id, date) => call(city, 'trip', { id, date }),
+  lines: (city, q = '') => call(city, 'lines', { q }).then((r) => r.lines || []),
+  line: (city, id) => call(city, 'line', { id }),
+  vehiclesInBounds: (city, bounds) => call(city, 'vehicles', { bbox: bboxOf(bounds) }),
+  alerts: (city) => call(city, 'alerts'),
+}

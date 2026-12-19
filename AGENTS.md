@@ -42,6 +42,10 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
 - Realtime: tabelle vuote, NESSUN feed GTFS-RT ufficiale. MAI inventare live
   (stati: programmato/live/stale/cancellata già cablati; `derived_estimate`
   solo con fonte autorizzata). BusOne Proxy: NON attivare senza accordo.
+- **Viaggia in continente** (`#continente`, Roma): indice orari fuori DB (release
+  GitHub `continente-roma`, workflow `continente-index`) + Edge `continente` con
+  GTFS-RT di Roma Mobilità. Dettagli: `docs/CONTINENTE.md`. Colori orari su tutto
+  il sito: verde = live, grigio = programmato (variabili `--time-live/--time-sched`).
 - Nominatim: cache/coda già conformi alla policy (max 1 req/s, viewbox
   Sardegna): NON aggiungere chiamate fuori da `geocodePlaces`.
 - Orari: Europe/Rome, mai troncare >24h (etichetta «+1»).

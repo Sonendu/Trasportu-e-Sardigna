@@ -1,0 +1,958 @@
+// «Viaggia in continente»: fermate, attese in tempo reale, linee, mappa dei
+// mezzi e avvisi per le città fuori dalla Sardegna (per ora Roma).
+// Colori degli orari come Probus: verde = tempo reale, grigio = da orario.
+
+import L from 'leaflet'
+import { CITIES, continenteApi as api } from './continente-api.js'
+
+const $id = (id) => document.getElementById(id)
+const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (text != null) e.textContent = text
+  return e
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+}
+
+const store = {
+  get(key, fallback) {
+    try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v) } catch { return fallback }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* archiviazione non disponibile */ }
+  },
+}
+
+const clockFmt = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' })
+const clock = (epoch) => (epoch ? clockFmt.format(new Date(epoch * 1000)) : '—')
+const nowS = () => Math.floor(Date.now() / 1000)
+
+function ago(epoch) {
+  if (!epoch) return ''
+  const s = Math.max(0, nowS() - epoch)
+  if (s < 60) return `${s} s fa`
+  return `${Math.round(s / 60)} min fa`
+}
+
+// --- orari stile Probus ------------------------------------------------------
+
+function timeInfo(dep) {
+  const when = dep.expected ?? dep.scheduled
+  if (dep.status === 'cancelled') return { text: 'Soppressa', cls: 'is-cancelled', label: `corsa soppressa, era prevista alle ${clock(dep.scheduled)}` }
+  if (dep.status === 'skipped') return { text: 'Non ferma', cls: 'is-skipped', label: 'la corsa non effettua questa fermata' }
+  if (dep.status === 'live' && dep.expected) {
+    const mins = Math.round((dep.expected - nowS()) / 60)
+    const text = mins <= 0 ? 'In arrivo' : mins < 60 ? `${mins} min` : clock(dep.expected)
+    return { text, cls: 'is-live', live: true, label: `in tempo reale: ${mins <= 0 ? 'in arrivo' : mins < 60 ? `tra ${mins} minuti` : `alle ${clock(dep.expected)}`}` }
+  }
+  if (dep.status === 'stale') return { text: clock(when), cls: 'is-stale', label: `da orario alle ${clock(when)} (dato live non aggiornato)` }
+  return { text: clock(when), cls: 'is-scheduled', label: `da orario alle ${clock(when)}` }
+}
+
+function occupancyEl(occ) {
+  if (!occ?.level) return null
+  const o = el('span', 'ct-occ')
+  o.dataset.level = String(occ.level)
+  o.setAttribute('role', 'img')
+  o.setAttribute('aria-label', `Affollamento: ${occ.label}`)
+  o.title = `Affollamento: ${occ.label}`
+  o.append(el('i'), el('i'), el('i'))
+  return o
+}
+
+function lineBadge(route, big = false) {
+  const b = el('span', `ct-line${big ? ' big' : ''}`, route?.short || '?')
+  b.dataset.mode = route?.mode || 'bus'
+  if (route?.color) {
+    b.style.background = route.color
+    b.style.color = route.text_color || '#fff'
+  }
+  b.setAttribute('aria-label', `${modeName(route?.mode)} ${route?.short || ''}`)
+  return b
+}
+
+function modeName(mode) {
+  return { bus: 'Bus', tram: 'Tram', metro: 'Metro', treno: 'Treno', filobus: 'Filobus', funicolare: 'Funicolare', traghetto: 'Battello' }[mode] || 'Linea'
+}
+
+function liveIcon() {
+  const i = el('span', 'ct-live-icon')
+  i.setAttribute('aria-hidden', 'true')
+  return i
+}
+
+// --- mappe -------------------------------------------------------------------
+
+function makeMap(id, center, zoom) {
+  const node = $id(id)
+  if (!node) return null
+  try {
+    const map = L.map(node, { zoomControl: true, scrollWheelZoom: false, preferCanvas: true }).setView(center, zoom)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+    }).addTo(map)
+    if ('ResizeObserver' in window) {
+      let raf = 0
+      new ResizeObserver(() => {
+        cancelAnimationFrame(raf)
+        raf = requestAnimationFrame(() => { if (node.offsetWidth && node.offsetHeight) map.invalidateSize() })
+      }).observe(node)
+    }
+    return map
+  } catch {
+    return null
+  }
+}
+
+function vehicleIcon(v) {
+  const color = v.route?.color || ({ tram: '#d96d0e', metro: '#b11c2e' }[v.route?.mode] || '#1c4f9c')
+  const text = v.route?.text_color || '#fff'
+  const rot = Number.isFinite(v.bearing) ? `<span class="arrow" style="transform:rotate(${Math.round(v.bearing)}deg)"></span>` : ''
+  return L.divIcon({
+    className: '',
+    html: `<span class="ct-vmark" style="background:${esc(color)};color:${esc(text)}">${rot}${esc((v.route?.short || '').slice(0, 4))}</span>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  })
+}
+
+function stopIcon(color) {
+  return L.divIcon({ className: '', html: `<span class="ct-smark" style="border-color:${esc(color || '#1c4f9c')}"></span>`, iconSize: [12, 12], iconAnchor: [6, 6] })
+}
+
+function vehiclePopup(v) {
+  const parts = [`<strong>${esc(modeName(v.route?.mode))} ${esc(v.route?.short || '')}</strong>`]
+  if (v.headsign) parts.push(`→ ${esc(v.headsign)}`)
+  if (v.label) parts.push(`Vettura ${esc(v.label)}`)
+  if (v.occupancy) parts.push(`Affollamento: ${esc(v.occupancy.label)}`)
+  if (v.updated_at) parts.push(`<small>Posizione di ${esc(ago(v.updated_at))}</small>`)
+  return parts.join('<br>')
+}
+
+// ---------------------------------------------------------------------------
+
+export function initContinente({ announce } = {}) {
+  const root = $id('screen-continente')
+  if (!root) return { show() {}, hide() {} }
+  const say = (msg) => { const live = $id('ctLive'); if (live) live.textContent = msg; announce?.(msg) }
+
+  const st = {
+    visible: false,
+    city: store.get('ct-city', CITIES[0].id),
+    meta: null,
+    tab: 'stops',
+    stop: null,
+    board: null,
+    sort: store.get('ct-sort', 'line'),
+    stopsList: [],
+    lines: null,
+    line: null,
+    lineDir: 0,
+    trip: null,
+    maps: {},
+    layers: { stops: [], line: [], bigStops: [], bigVeh: [] },
+    timers: {},
+    searchCtl: null,
+  }
+  if (!CITIES.some((c) => c.id === st.city)) st.city = CITIES[0].id
+  const cityCfg = () => CITIES.find((c) => c.id === st.city) || CITIES[0]
+  const favKey = () => `ct-fav-${st.city}`
+
+  // --- città -----------------------------------------------------------------
+  function renderCities() {
+    const box = $id('ctCities')
+    box.replaceChildren()
+    for (const c of CITIES) {
+      const b = el('button', 'ct-city')
+      b.type = 'button'
+      b.setAttribute('role', 'radio')
+      b.setAttribute('aria-checked', String(c.id === st.city))
+      const mark = el('span', 'ct-city-mark', c.name.slice(0, 2).toUpperCase())
+      mark.setAttribute('aria-hidden', 'true')
+      const t = el('span')
+      t.append(el('strong', '', c.name), el('span', '', `${c.region} · ${c.operators}`))
+      b.append(mark, t)
+      b.addEventListener('click', () => selectCity(c.id))
+      box.append(b)
+    }
+    const soon = el('button', 'ct-city')
+    soon.type = 'button'
+    soon.disabled = true
+    soon.setAttribute('role', 'radio')
+    soon.setAttribute('aria-checked', 'false')
+    const t = el('span')
+    t.append(el('strong', '', 'Altre città'), el('span', '', 'In arrivo'))
+    const mark = el('span', 'ct-city-mark', '+')
+    mark.style.background = 'var(--sand-200)'
+    mark.style.color = 'var(--muted)'
+    soon.append(mark, t)
+    box.append(soon)
+  }
+
+  function selectCity(id) {
+    if (id === st.city) return
+    st.city = id
+    store.set('ct-city', id)
+    st.stop = null; st.board = null; st.lines = null; st.line = null; st.meta = null
+    renderCities()
+    loadMeta()
+  }
+
+  function rtStatusText(rt) {
+    const box = $id('ctRtStatus')
+    box.replaceChildren()
+    const dot = el('span', 'dot')
+    dot.setAttribute('aria-hidden', 'true')
+    const tu = rt?.trip_updates
+    box.classList.toggle('is-live', !!tu?.available)
+    let msg
+    if (tu?.available) msg = `Tempo reale attivo · dati del gestore aggiornati ${ago(tu.feed_timestamp)}`
+    else if (tu?.feed_timestamp) msg = `Tempo reale non aggiornato (ultimo dato ${ago(tu.feed_timestamp)}): mostriamo gli orari programmati`
+    else msg = 'Tempo reale non disponibile in questo momento: mostriamo gli orari programmati'
+    box.append(dot, document.createTextNode(msg))
+  }
+
+  async function loadMeta() {
+    const c = cityCfg()
+    $id('ctSource').innerHTML = `Dati: <a href="${esc(c.source.url)}" target="_blank" rel="noopener">${esc(c.source.name)}</a> (open data). Il tempo reale è quello inviato dal gestore; senza previsione mostriamo l'orario programmato.`
+    try {
+      st.meta = await api.meta(st.city)
+      rtStatusText(st.meta.realtime)
+      const built = st.meta.built_at ? new Date(st.meta.built_at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' }) : ''
+      $id('ctSource').insertAdjacentText('beforeend', ` Orario aggiornato il ${built}.`)
+      loadAlertsCount()
+    } catch (e) {
+      const box = $id('ctRtStatus')
+      box.classList.remove('is-live')
+      box.textContent = `Orari di ${c.name} non disponibili al momento: ${e.message}`
+    }
+  }
+
+  // --- schede ----------------------------------------------------------------
+  const tabs = [...root.querySelectorAll('[data-ct-tab]')]
+  function selectTab(name, focus = false) {
+    st.tab = name
+    for (const t of tabs) {
+      const on = t.dataset.ctTab === name
+      t.setAttribute('aria-selected', String(on))
+      t.tabIndex = on ? 0 : -1
+      $id(`ctPanel-${t.dataset.ctTab}`).hidden = !on
+      if (on && focus) t.focus()
+    }
+    if (name === 'stops') ensureStopsMap()
+    if (name === 'lines') loadLines()
+    if (name === 'map') ensureBigMap()
+    if (name === 'alerts') loadAlerts()
+    for (const m of Object.values(st.maps)) if (m) setTimeout(() => m.invalidateSize(), 60)
+    schedule()
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => selectTab(t.dataset.ctTab))
+    t.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+      if (!d) return
+      e.preventDefault()
+      selectTab(tabs[(i + d + tabs.length) % tabs.length].dataset.ctTab, true)
+    })
+  })
+
+  // --- ricerca fermate (autocompletamento) ------------------------------------
+  const input = $id('ctStopInput'), options = $id('ctStopOptions')
+  let suggestTimer = 0, activeIdx = -1, suggestions = []
+
+  function closeSuggest() {
+    options.hidden = true
+    input.setAttribute('aria-expanded', 'false')
+    input.removeAttribute('aria-activedescendant')
+    activeIdx = -1
+  }
+
+  function renderSuggest(list) {
+    suggestions = list
+    options.replaceChildren()
+    if (!list.length) {
+      options.append(el('div', 'suggestion-pending', 'Nessuna fermata trovata.'))
+    }
+    list.forEach((s, i) => {
+      const b = el('button', 'suggestion')
+      b.type = 'button'
+      b.id = `ctOpt${i}`
+      b.setAttribute('role', 'option')
+      b.append(el('strong', '', s.name), el('span', '', `${s.code ? `Palina ${s.code} · ` : ''}${(s.lines || []).map((l) => l.short).slice(0, 10).join(' · ') || 'Fermata'}`))
+      b.addEventListener('mousedown', (e) => e.preventDefault())
+      b.addEventListener('click', () => { closeSuggest(); selectStop(s) })
+      options.append(b)
+    })
+    options.hidden = false
+    input.setAttribute('aria-expanded', 'true')
+  }
+
+  input.addEventListener('input', () => {
+    clearTimeout(suggestTimer)
+    const q = input.value.trim()
+    if (q.length < 2) { closeSuggest(); return }
+    suggestTimer = setTimeout(async () => {
+      st.searchCtl?.abort()
+      st.searchCtl = new AbortController()
+      try {
+        renderSuggest(await api.search(st.city, q, { signal: st.searchCtl.signal }))
+      } catch (e) {
+        if (e?.name !== 'AbortError') { options.replaceChildren(el('div', 'suggestion-pending', e.message)); options.hidden = false }
+      }
+    }, 220)
+  })
+  input.addEventListener('keydown', (e) => {
+    if (options.hidden) return
+    const items = [...options.querySelectorAll('.suggestion')]
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      activeIdx = (activeIdx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+      items.forEach((it, i) => it.setAttribute('aria-selected', String(i === activeIdx)))
+      if (items[activeIdx]) input.setAttribute('aria-activedescendant', items[activeIdx].id)
+    } else if (e.key === 'Enter' && activeIdx >= 0 && suggestions[activeIdx]) {
+      e.preventDefault()
+      const s = suggestions[activeIdx]
+      closeSuggest()
+      selectStop(s)
+    } else if (e.key === 'Escape') closeSuggest()
+  })
+  input.addEventListener('blur', () => setTimeout(closeSuggest, 150))
+
+  $id('ctStopForm').addEventListener('submit', async (e) => {
+    e.preventDefault()
+    const q = input.value.trim()
+    if (!q) return
+    closeSuggest()
+    try {
+      const list = await api.search(st.city, q)
+      renderStopList(list, `${list.length} risultati per «${q}»`)
+      if (list.length === 1) selectStop(list[0])
+    } catch (err) {
+      $id('ctStopList').replaceChildren(el('div', 'error-box', err.message))
+    }
+  })
+
+  $id('ctNearby').addEventListener('click', () => findNearby())
+
+  function findNearby() {
+    const btn = $id('ctNearby')
+    if (!navigator.geolocation) { $id('ctListMeta').textContent = 'Posizione non disponibile su questo dispositivo.'; return }
+    btn.disabled = true
+    btn.textContent = 'Cerco…'
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      let { latitude: lat, longitude: lon } = pos.coords
+      const c = cityCfg()
+      let note = ''
+      if (haversine(lat, lon, c.center[0], c.center[1]) > 40000) {
+        note = `Sei lontano da ${c.name}: ti mostriamo le fermate del centro.`
+        ;[lat, lon] = c.center
+      }
+      try {
+        const list = await api.nearby(st.city, lat, lon, 700)
+        renderStopList(list, note || `${list.length} fermate entro 700 m`, [lat, lon])
+        say(note || `${list.length} fermate vicine trovate.`)
+      } catch (e) {
+        $id('ctStopList').replaceChildren(el('div', 'error-box', e.message))
+      } finally {
+        btn.disabled = false
+        btn.textContent = 'Vicino a me'
+      }
+    }, () => {
+      btn.disabled = false
+      btn.textContent = 'Vicino a me'
+      $id('ctListMeta').textContent = 'Non è stato possibile leggere la posizione: cerca la fermata per nome o numero.'
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
+  }
+
+  function stopCard(s) {
+    const b = el('button', 'ct-stop')
+    b.type = 'button'
+    if (st.stop?.id === s.id) b.setAttribute('aria-current', 'true')
+    const t = el('div')
+    t.append(el('h3', '', s.name), el('p', '', s.code ? `Palina ${s.code}` : 'Fermata'))
+    const badges = el('div', 'ct-badges')
+    ;(s.lines || []).slice(0, 14).forEach((l) => badges.append(lineBadge(l)))
+    t.append(badges)
+    b.append(t)
+    if (s.distance_m != null) b.append(el('span', 'ct-stop-dist', `${s.distance_m} m`))
+    b.addEventListener('click', () => selectStop(s))
+    return b
+  }
+
+  function renderStopList(list, meta, here) {
+    st.stopsList = list
+    $id('ctListMeta').textContent = meta || ''
+    const box = $id('ctStopList')
+    box.replaceChildren()
+    if (!list.length) box.append(el('div', 'empty-state', 'Nessuna fermata trovata. Prova con un altro nome o con il numero della palina.'))
+    list.forEach((s) => box.append(stopCard(s)))
+    const map = ensureStopsMap()
+    if (!map) return
+    clearLayers(map, 'stops')
+    const pts = []
+    for (const s of list) {
+      const m = L.marker([s.lat, s.lon], { icon: stopIcon('#173d32'), title: s.name }).addTo(map)
+      m.bindPopup(`<strong>${esc(s.name)}</strong>${s.code ? `<br>Palina ${esc(s.code)}` : ''}`)
+      m.on('click', () => selectStop(s))
+      st.layers.stops.push(m)
+      pts.push([s.lat, s.lon])
+    }
+    if (here) {
+      st.layers.stops.push(L.circleMarker(here, { radius: 7, color: '#fff', weight: 3, fillColor: '#1769aa', fillOpacity: 1 }).addTo(map).bindPopup('La tua posizione'))
+      pts.push(here)
+    }
+    if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 17 })
+    $id('ctStopsMapMeta').textContent = `${list.length} fermate`
+  }
+
+  function clearLayers(map, key) {
+    for (const l of st.layers[key]) map.removeLayer(l)
+    st.layers[key] = []
+  }
+
+  function ensureStopsMap() {
+    if (!st.maps.stops) st.maps.stops = makeMap('ctStopsMap', cityCfg().center, 13)
+    return st.maps.stops
+  }
+
+  // --- preferiti locali --------------------------------------------------------
+  function favorites() { return store.get(favKey(), []) }
+  function renderFavorites() {
+    const list = favorites()
+    $id('ctSaved').hidden = !list.length
+    const box = $id('ctSavedList')
+    box.replaceChildren()
+    for (const f of list) {
+      const b = el('button', 'ct-chip', f.name)
+      b.type = 'button'
+      if (f.code) b.title = `Palina ${f.code}`
+      b.addEventListener('click', () => selectStop(f))
+      box.append(b)
+    }
+    const fav = $id('ctFavorite')
+    fav.textContent = st.stop && list.some((f) => f.id === st.stop.id) ? 'Salvata' : 'Salva'
+  }
+  $id('ctFavorite').addEventListener('click', () => {
+    if (!st.stop) return
+    let list = favorites()
+    const has = list.some((f) => f.id === st.stop.id)
+    list = has ? list.filter((f) => f.id !== st.stop.id) : [{ id: st.stop.id, name: st.stop.name, code: st.stop.code }, ...list].slice(0, 12)
+    store.set(favKey(), list)
+    renderFavorites()
+    say(has ? 'Fermata rimossa dalle tue fermate.' : 'Fermata salvata nelle tue fermate.')
+  })
+
+  // --- tabellone --------------------------------------------------------------
+  async function selectStop(s) {
+    st.stop = { id: s.id, name: s.name, code: s.code, lat: s.lat, lon: s.lon }
+    store.set(`ct-last-${st.city}`, st.stop)
+    if (st.tab !== 'stops') selectTab('stops')
+    input.value = s.name
+    root.querySelectorAll('.ct-stop').forEach((c) => c.removeAttribute('aria-current'))
+    $id('ctBoardTitle').textContent = s.name
+    $id('ctBoardSub').textContent = s.code ? `Palina ${s.code} · carico le attese…` : 'Carico le attese…'
+    renderFavorites()
+    if (!st.stopsList.some((x) => x.id === s.id) && s.lat != null) renderStopList([s], 'Fermata selezionata')
+    else root.querySelectorAll('.ct-stop').forEach((c, i) => { if (st.stopsList[i]?.id === s.id) c.setAttribute('aria-current', 'true') })
+    const map = ensureStopsMap()
+    if (map && s.lat != null) map.setView([s.lat, s.lon], Math.max(map.getZoom(), 16), { animate: !reduceMotion })
+    await loadBoard()
+    if (window.innerWidth < 880) $id('ctBoard').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+  }
+
+  async function loadBoard(silent = false) {
+    if (!st.stop) return
+    const btn = $id('ctRefresh')
+    btn.disabled = true
+    if (!silent) btn.textContent = 'Aggiorno…'
+    try {
+      const data = await api.board(st.city, st.stop.id, 120)
+      if (data.stop?.id !== st.stop.id) return
+      st.board = data
+      Object.assign(st.stop, { lat: data.stop.lat, lon: data.stop.lon, code: data.stop.code, name: data.stop.name })
+      renderBoard()
+      rtStatusText(data.realtime)
+    } catch (e) {
+      if (!silent) $id('ctDepartures').replaceChildren(el('div', 'error-box', e.message))
+    } finally {
+      btn.disabled = false
+      btn.textContent = 'Aggiorna'
+      $id('ctFavorite').disabled = false
+    }
+  }
+  $id('ctRefresh').addEventListener('click', () => loadBoard())
+
+  root.querySelectorAll('[data-ct-sort]').forEach((b) => b.addEventListener('click', () => {
+    st.sort = b.dataset.ctSort
+    store.set('ct-sort', st.sort)
+    renderBoard()
+  }))
+
+  function alertBox(a) {
+    const box = el('div', 'ct-alert')
+    box.setAttribute('role', 'note')
+    box.append(el('strong', '', a.title))
+    if (a.description && a.description !== a.title) box.append(el('p', '', a.description))
+    if (a.routes?.length) {
+      const b = el('div', 'ct-badges')
+      a.routes.slice(0, 20).forEach((r) => b.append(lineBadge({ short: r.short, color: r.color, text_color: r.text_color })))
+      box.append(b)
+    }
+    const when = [a.start ? `dal ${new Date(a.start * 1000).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' })}` : '', a.end ? `al ${new Date(a.end * 1000).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' })}` : ''].filter(Boolean).join(' ')
+    if (when || a.url) {
+      const sm = el('small', '', when)
+      if (a.url) {
+        const link = el('a', '', ' Dettagli')
+        link.href = a.url
+        link.target = '_blank'
+        link.rel = 'noopener'
+        sm.append(link)
+      }
+      box.append(sm)
+    }
+    return box
+  }
+
+  function timeButton(dep, first) {
+    const info = timeInfo(dep)
+    const b = el('button', `ct-time ${info.cls}${first ? ' first' : ''}`)
+    b.type = 'button'
+    if (info.live) b.append(liveIcon())
+    b.append(document.createTextNode(info.text))
+    const occ = info.live ? occupancyEl(dep.occupancy) : null
+    if (occ) b.append(occ)
+    b.setAttribute('aria-label', `${info.label}${dep.occupancy ? `, ${dep.occupancy.label}` : ''}. Apri le fermate della corsa`)
+    b.title = dep.status === 'live' && dep.scheduled ? `Previsto ${clock(dep.expected)} (da orario ${clock(dep.scheduled)})` : info.label
+    b.addEventListener('click', () => openTrip(dep))
+    return b
+  }
+
+  function renderBoard() {
+    const data = st.board
+    if (!data) return
+    const box = $id('ctDepartures')
+    box.replaceChildren()
+    const deps = data.departures || []
+    const liveCount = deps.filter((d) => d.status === 'live').length
+    $id('ctBoardTitle').textContent = data.stop.name
+    $id('ctBoardSub').textContent = `${data.stop.code ? `Palina ${data.stop.code} · ` : ''}${deps.length} passaggi nelle prossime 2 ore · ${liveCount} in tempo reale`
+    $id('ctBoardTools').hidden = false
+    const here = $id('ctLinesHere')
+    here.replaceChildren()
+    const badges = el('div', 'ct-badges')
+    ;(data.stop.lines || []).forEach((l) => badges.append(lineBadge(l)))
+    here.append(badges)
+    root.querySelectorAll('[data-ct-sort]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ctSort === st.sort)))
+    const ab = $id('ctBoardAlerts')
+    ab.replaceChildren()
+    ;(data.alerts || []).slice(0, 4).forEach((a) => ab.append(alertBox(a)))
+
+    if (!deps.length) {
+      box.append(el('div', 'empty-state', 'Nessun passaggio previsto nelle prossime 2 ore per questa fermata.'))
+    } else if (st.sort === 'line') {
+      const groups = new Map()
+      for (const d of deps) {
+        const k = `${d.route.id}|${d.headsign}`
+        if (!groups.has(k)) groups.set(k, [])
+        groups.get(k).push(d)
+      }
+      for (const list of groups.values()) {
+        const first = list[0]
+        const row = el('article', 'ct-row')
+        const head = el('div', 'ct-row-head')
+        head.append(el('strong', '', first.headsign))
+        const sub = [modeName(first.route.mode), first.route.agency].filter(Boolean)
+        const veh = list.find((d) => d.status === 'live' && d.vehicle?.label)
+        if (veh) sub.push(`vettura ${veh.vehicle.label}`)
+        head.append(el('span', '', sub.join(' · ')))
+        const times = el('div', 'ct-times')
+        list.slice(0, 3).forEach((d, i) => times.append(timeButton(d, i === 0)))
+        row.append(lineBadge(first.route, true), head, times)
+        box.append(row)
+      }
+    } else {
+      for (const d of deps.slice(0, 40)) {
+        const info = timeInfo(d)
+        const row = el('button', 'ct-time-row')
+        row.type = 'button'
+        const head = el('div', 'ct-row-head')
+        head.append(el('strong', '', d.headsign))
+        const meta = [modeName(d.route.mode)]
+        if (d.status === 'live' && d.scheduled && Math.abs(d.delay_s || 0) >= 60) meta.push(`${d.delay_s > 0 ? 'ritardo' : 'anticipo'} ${Math.round(Math.abs(d.delay_s) / 60)} min`)
+        if (d.vehicle?.label) meta.push(`vettura ${d.vehicle.label}`)
+        if (d.first_stop) meta.push('parte da qui')
+        head.append(el('span', '', meta.join(' · ')))
+        const when = el('div', 'ct-when')
+        const t = el('span', `ct-time first ${info.cls}`)
+        if (info.live) t.append(liveIcon())
+        t.append(document.createTextNode(info.text))
+        const occ = info.live ? occupancyEl(d.occupancy) : null
+        if (occ) t.append(occ)
+        when.append(t, el('small', '', d.status === 'live' ? 'TEMPO REALE' : d.status === 'cancelled' ? 'SOPPRESSA' : d.status === 'skipped' ? 'NON FERMA' : `DA ORARIO`))
+        row.append(lineBadge(d.route, true), head, when)
+        row.setAttribute('aria-label', `${modeName(d.route.mode)} ${d.route.short} verso ${d.headsign}, ${info.label}. Apri le fermate della corsa`)
+        row.addEventListener('click', () => openTrip(d))
+        box.append(row)
+      }
+    }
+    const rt = data.realtime?.trip_updates
+    $id('ctBoardNote').textContent = rt?.available
+      ? `In verde le attese in tempo reale del gestore (aggiornate ${ago(rt.feed_timestamp)}), in grigio gli orari programmati. Tocca un orario per vedere la corsa.`
+      : 'Il gestore non sta inviando previsioni in tempo reale: tutti gli orari sono quelli programmati (in grigio).'
+    say(`${data.stop.name}: ${deps.length} passaggi, ${liveCount} in tempo reale.`)
+  }
+
+  // --- corsa ------------------------------------------------------------------
+  const tripDialog = $id('ctTripDialog')
+  $id('ctTripClose').addEventListener('click', () => tripDialog.close())
+  tripDialog.addEventListener('close', () => { st.trip = null })
+  tripDialog.addEventListener('click', (e) => { if (e.target === tripDialog) tripDialog.close() })
+
+  async function openTrip(dep) {
+    if (dep.rt_only) {
+      st.trip = { dep, data: null }
+      renderTripFallback(dep)
+      if (!tripDialog.open) tripDialog.showModal()
+      return
+    }
+    st.trip = { dep, data: null }
+    $id('ctTripTitle').textContent = `${modeName(dep.route.mode)} ${dep.route.short} → ${dep.headsign}`
+    $id('ctTripSub').textContent = 'Carico le fermate…'
+    $id('ctTripStops').replaceChildren()
+    $id('ctTripVehicle').replaceChildren()
+    if (!tripDialog.open) tripDialog.showModal()
+    await loadTrip()
+  }
+
+  function renderTripFallback(dep) {
+    $id('ctTripTitle').textContent = `${modeName(dep.route.mode)} ${dep.route.short} → ${dep.headsign}`
+    $id('ctTripSub').textContent = 'Corsa comunicata solo in tempo reale: l\'elenco completo delle fermate non è nell\'orario pubblicato.'
+    $id('ctTripStops').replaceChildren()
+    $id('ctTripVehicle').replaceChildren()
+  }
+
+  async function loadTrip() {
+    const t = st.trip
+    if (!t || t.dep.rt_only) return
+    try {
+      const data = await api.trip(st.city, t.dep.trip_id, t.dep.service_date)
+      if (st.trip !== t) return
+      t.data = data
+      renderTrip()
+    } catch (e) {
+      $id('ctTripSub').textContent = e.message
+    }
+  }
+
+  function renderTrip() {
+    const data = st.trip?.data
+    if (!data) return
+    $id('ctTripTitle').textContent = `${modeName(data.route.mode)} ${data.route.short} → ${data.headsign}`
+    const live = data.stops.some((s) => s.status === 'live')
+    $id('ctTripSub').textContent = data.cancelled ? 'Corsa soppressa dal gestore.' : live ? 'Orari in tempo reale dove disponibili (in verde).' : 'Orari programmati (nessuna previsione live per questa corsa).'
+    const vbox = $id('ctTripVehicle')
+    vbox.replaceChildren(lineBadge(data.route, true))
+    if (data.vehicle) {
+      vbox.append(el('span', '', `Vettura ${data.vehicle.label || ''}${data.vehicle.status ? ` · ${data.vehicle.status}` : ''}${data.vehicle.updated_at ? ` · posizione di ${ago(data.vehicle.updated_at)}` : ''}`))
+      const occ = occupancyEl(data.vehicle.occupancy)
+      if (occ) {
+        const o = el('span')
+        o.append(occ, document.createTextNode(` ${data.vehicle.occupancy.label}`))
+        vbox.append(o)
+      }
+    } else vbox.append(el('span', '', data.route.agency || ''))
+    const list = $id('ctTripStops')
+    list.replaceChildren()
+    const vehStop = data.vehicle?.stop_id
+    for (const s of data.stops) {
+      const li = el('li')
+      if (s.passed) li.classList.add('passed')
+      if (st.stop && s.id === st.stop.id) li.classList.add('is-here')
+      if (vehStop && s.id === vehStop) li.classList.add('vehicle-here')
+      const node = el('span', 'ct-node')
+      node.setAttribute('aria-hidden', 'true')
+      const name = el('span', 'ct-stopname', s.name)
+      const tt = el('span', 'ct-tt')
+      const info = timeInfo({ ...s, scheduled: s.scheduled, expected: s.expected, status: s.status })
+      if (s.status === 'live' && s.expected) {
+        if (Math.abs(s.expected - s.scheduled) >= 60) tt.append(el('s', '', clock(s.scheduled)))
+        const t = el('span', 'ct-time is-live')
+        t.append(liveIcon(), document.createTextNode(clock(s.expected)))
+        tt.append(t)
+      } else {
+        tt.append(el('span', `ct-time ${info.cls}`, s.status === 'skipped' ? 'Non ferma' : clock(s.scheduled)))
+      }
+      if (vehStop && s.id === vehStop) name.append(el('span', 'ct-veh-here', ' · il mezzo è qui'))
+      li.append(node, name, tt)
+      list.append(li)
+    }
+    const here = list.querySelector('.vehicle-here') || list.querySelector('.is-here')
+    if (here) here.scrollIntoView({ block: 'center' })
+  }
+
+  // --- linee -------------------------------------------------------------------
+  const lineInput = $id('ctLineInput')
+  async function loadLines() {
+    if (st.lines) { renderLineGrid(); return }
+    const grid = $id('ctLineGrid')
+    grid.replaceChildren(el('p', 'ct-meta', 'Carico le linee…'))
+    try {
+      st.lines = await api.lines(st.city)
+      renderLineGrid()
+    } catch (e) {
+      grid.replaceChildren(el('div', 'error-box', e.message))
+    }
+  }
+  function renderLineGrid() {
+    const q = lineInput.value.trim().toLowerCase()
+    const modes = new Set([...root.querySelectorAll('input[name="ctMode"]:checked')].map((i) => i.value))
+    const grid = $id('ctLineGrid')
+    grid.replaceChildren()
+    const list = (st.lines || []).filter((l) => {
+      const m = ['bus', 'tram', 'metro'].includes(l.mode) ? l.mode : 'altro'
+      if (!modes.has(m)) return false
+      if (!q) return true
+      return l.short.toLowerCase().startsWith(q) || l.long.toLowerCase().includes(q) || (q.startsWith('metro') && l.mode === 'metro')
+    })
+    if (!list.length) grid.append(el('p', 'ct-meta', 'Nessuna linea trovata.'))
+    for (const l of list) {
+      const b = el('button')
+      b.type = 'button'
+      b.title = `${modeName(l.mode)} ${l.short}${l.long ? ` · ${l.long}` : ''}`
+      b.setAttribute('aria-pressed', String(st.line?.route?.id === l.id))
+      b.append(lineBadge(l))
+      b.addEventListener('click', () => openLine(l.id))
+      grid.append(b)
+    }
+  }
+  lineInput.addEventListener('input', renderLineGrid)
+  root.querySelectorAll('input[name="ctMode"]').forEach((i) => i.addEventListener('change', renderLineGrid))
+
+  async function openLine(id, silent = false) {
+    const detail = $id('ctLineDetail')
+    detail.hidden = false
+    if (!silent) {
+      $id('ctLineTitle').textContent = 'Carico la linea…'
+      if (st.line?.route?.id !== id) st.lineDir = 0
+    }
+    try {
+      const data = await api.line(st.city, id)
+      st.line = data
+      if (!data.directions.some((d) => d.direction === st.lineDir)) st.lineDir = data.directions[0]?.direction ?? 0
+      renderLine(!silent)
+      if (!silent) {
+        renderLineGrid()
+        detail.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+      }
+    } catch (e) {
+      if (!silent) $id('ctLineTitle').textContent = e.message
+    }
+  }
+  $id('ctLineRefresh').addEventListener('click', () => st.line && openLine(st.line.route.id, true))
+
+  function renderLine(fit) {
+    const data = st.line
+    const r = data.route
+    $id('ctLineTitle').replaceChildren(lineBadge(r, true), document.createTextNode(` ${modeName(r.mode)} ${r.short}`))
+    const nVeh = data.vehicles.length
+    $id('ctLineSub').textContent = [r.long, r.agency, data.realtime?.vehicle_positions?.available ? `${nVeh} ${nVeh === 1 ? 'mezzo' : 'mezzi'} in servizio ora` : 'posizioni dei mezzi non disponibili'].filter(Boolean).join(' · ')
+    const dirs = $id('ctLineDirs')
+    dirs.replaceChildren()
+    for (const d of data.directions) {
+      const b = el('button', '', `→ ${d.headsign}`)
+      b.type = 'button'
+      b.setAttribute('aria-pressed', String(d.direction === st.lineDir))
+      b.addEventListener('click', () => { st.lineDir = d.direction; renderLine(true) })
+      dirs.append(b)
+    }
+    const la = $id('ctLineAlerts')
+    la.replaceChildren()
+    ;(data.alerts || []).slice(0, 3).forEach((a) => la.append(alertBox(a)))
+    const dir = data.directions.find((d) => d.direction === st.lineDir) || data.directions[0]
+    const color = r.color || ({ tram: '#d96d0e', metro: '#b11c2e' }[r.mode] || '#1c4f9c')
+    const list = $id('ctLineStops')
+    list.style.setProperty('--line-color', color)
+    list.replaceChildren()
+    const vehs = data.vehicles.filter((v) => v.direction == null || v.direction === dir?.direction)
+    const vehByStop = new Map()
+    for (const v of vehs) if (v.stop_id) vehByStop.set(v.stop_id, (vehByStop.get(v.stop_id) || 0) + 1)
+    for (const s of dir?.stops || []) {
+      const li = el('li')
+      const b = el('button')
+      b.type = 'button'
+      const t = el('span')
+      t.append(el('span', 'ct-stopname', s.name), el('span', 'ct-stopcode', s.code ? ` · ${s.code}` : ''))
+      b.append(t)
+      const n = vehByStop.get(s.id)
+      if (n) {
+        const v = el('span', 'ct-veh-here')
+        v.append(liveIcon(), document.createTextNode(n > 1 ? `${n} mezzi` : 'mezzo qui'))
+        b.append(v)
+      }
+      b.addEventListener('click', () => selectStop(s))
+      b.setAttribute('aria-label', `${s.name}${n ? `, ${n} mezzi alla fermata` : ''}: vedi le attese`)
+      li.append(b)
+      list.append(li)
+    }
+    const map = st.maps.line || (st.maps.line = makeMap('ctLineMap', cityCfg().center, 13))
+    if (!map) return
+    clearLayers(map, 'line')
+    const pts = (dir?.stops || []).map((s) => [s.lat, s.lon])
+    if (pts.length) {
+      st.layers.line.push(L.polyline(pts, { color, weight: 5, opacity: .75 }).addTo(map))
+      for (const s of dir.stops) {
+        const m = L.marker([s.lat, s.lon], { icon: stopIcon(color), title: s.name }).addTo(map)
+        m.bindPopup(`<strong>${esc(s.name)}</strong>${s.code ? `<br>Palina ${esc(s.code)}` : ''}`)
+        m.on('click', () => selectStop(s))
+        st.layers.line.push(m)
+      }
+      if (fit) map.fitBounds(pts, { padding: [25, 25] })
+    }
+    for (const v of vehs) {
+      const m = L.marker([v.lat, v.lon], { icon: vehicleIcon({ ...v, route: r }), zIndexOffset: 1000, title: `Vettura ${v.label || ''}` }).addTo(map)
+      m.bindPopup(vehiclePopup({ ...v, route: r, headsign: dir?.headsign }))
+      st.layers.line.push(m)
+    }
+  }
+
+  // --- mappa live ---------------------------------------------------------------
+  function ensureBigMap() {
+    if (st.maps.big) return st.maps.big
+    const map = makeMap('ctMap', cityCfg().center, 14)
+    st.maps.big = map
+    if (!map) return null
+    let t = 0
+    map.on('moveend', () => { clearTimeout(t); t = setTimeout(loadBigMap, 300) })
+    loadBigMap()
+    return map
+  }
+  $id('ctMapLocate').addEventListener('click', () => {
+    const map = ensureBigMap()
+    if (!map || !navigator.geolocation) return
+    navigator.geolocation.getCurrentPosition((p) => {
+      const c = cityCfg()
+      const far = haversine(p.coords.latitude, p.coords.longitude, c.center[0], c.center[1]) > 40000
+      map.setView(far ? c.center : [p.coords.latitude, p.coords.longitude], 16)
+      if (far) $id('ctMapMeta').textContent = `Sei lontano da ${c.name}: la mappa resta sul centro.`
+    }, () => {}, { timeout: 10000 })
+  })
+
+  async function loadBigMap() {
+    const map = st.maps.big
+    if (!map || st.tab !== 'map' || !st.visible) return
+    const z = map.getZoom(), b = map.getBounds()
+    const meta = $id('ctMapMeta')
+    if (z < 13) {
+      clearLayers(map, 'bigStops'); clearLayers(map, 'bigVeh')
+      meta.textContent = 'Avvicina la mappa per vedere fermate e mezzi.'
+      return
+    }
+    try {
+      const [stops, veh] = await Promise.all([
+        z >= 15 ? api.stopsInBounds(st.city, b) : Promise.resolve([]),
+        api.vehiclesInBounds(st.city, b),
+      ])
+      clearLayers(map, 'bigStops'); clearLayers(map, 'bigVeh')
+      for (const s of stops) {
+        const m = L.marker([s.lat, s.lon], { icon: stopIcon('#173d32'), title: s.name }).addTo(map)
+        const box = document.createElement('div')
+        box.innerHTML = `<strong>${esc(s.name)}</strong>${s.code ? `<br>Palina ${esc(s.code)}` : ''}<br>`
+        const btn = el('button', 'refresh-button', 'Vedi le attese')
+        btn.type = 'button'
+        btn.style.marginTop = '6px'
+        btn.addEventListener('click', () => selectStop(s))
+        box.append(btn)
+        m.bindPopup(box)
+        st.layers.bigStops.push(m)
+      }
+      for (const v of veh.vehicles || []) {
+        const m = L.marker([v.lat, v.lon], { icon: vehicleIcon(v), zIndexOffset: 1000, title: `${v.route?.short || ''}` }).addTo(map)
+        m.bindPopup(vehiclePopup(v))
+        st.layers.bigVeh.push(m)
+      }
+      const vp = veh.realtime?.vehicle_positions
+      meta.textContent = vp?.available
+        ? `${veh.vehicles.length} mezzi in tempo reale${z >= 15 ? ` · ${stops.length} fermate` : ' · avvicina per le fermate'} · aggiornato ${clock(vp.feed_timestamp)}`
+        : `Posizioni dei mezzi non disponibili al momento${z >= 15 ? ` · ${stops.length} fermate` : ''}`
+    } catch (e) {
+      meta.textContent = e.message
+    }
+  }
+
+  // --- avvisi ------------------------------------------------------------------
+  async function loadAlerts() {
+    const box = $id('ctAlertsList')
+    box.replaceChildren(el('p', 'ct-meta', 'Carico gli avvisi…'))
+    try {
+      const data = await api.alerts(st.city)
+      box.replaceChildren()
+      setAlertsCount(data.alerts.length)
+      if (!data.alerts.length) box.append(el('div', 'empty-state', data.realtime?.alerts?.feed_timestamp ? 'Nessun avviso attivo in questo momento.' : 'Il gestore non sta pubblicando avvisi in questo momento.'))
+      data.alerts.forEach((a) => box.append(alertBox(a)))
+    } catch (e) {
+      box.replaceChildren(el('div', 'error-box', e.message))
+    }
+  }
+  $id('ctAlertsRefresh').addEventListener('click', loadAlerts)
+  async function loadAlertsCount() {
+    try { setAlertsCount((await api.alerts(st.city)).alerts.length) } catch { /* facoltativo */ }
+  }
+  function setAlertsCount(n) {
+    const b = $id('ctAlertsCount')
+    b.hidden = !n
+    b.textContent = String(n)
+  }
+
+  // --- aggiornamenti automatici --------------------------------------------------
+  function schedule() {
+    for (const t of Object.values(st.timers)) clearInterval(t)
+    st.timers = {}
+    if (!st.visible) return
+    const visible = () => st.visible && !document.hidden
+    // attese: ogni 20 s; il testo «N min» si ricalcola ogni 15 s senza rete
+    st.timers.board = setInterval(() => { if (visible() && st.stop) loadBoard(true) }, 20000)
+    st.timers.tick = setInterval(() => { if (visible()) { if (st.tab === 'stops') renderBoard(); if (st.trip?.data) renderTrip() } }, 15000)
+    st.timers.trip = setInterval(() => { if (visible() && tripDialog.open) loadTrip() }, 20000)
+    if (st.tab === 'map') st.timers.map = setInterval(() => { if (visible()) loadBigMap() }, 15000)
+    if (st.tab === 'lines') st.timers.line = setInterval(() => { if (visible() && st.line) openLine(st.line.route.id, true) }, 20000)
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && st.visible && st.stop) loadBoard(true)
+  })
+
+  // --- avvio -------------------------------------------------------------------
+  let started = false
+  function start() {
+    started = true
+    renderCities()
+    renderFavorites()
+    loadMeta()
+    const last = store.get(`ct-last-${st.city}`, null)
+    if (last?.id) selectStop(last)
+  }
+
+  return {
+    show() {
+      st.visible = true
+      if (!started) start()
+      selectTab(st.tab)
+    },
+    hide() {
+      st.visible = false
+      if (tripDialog.open) tripDialog.close()
+      schedule()
+    },
+  }
+}
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371000, toR = Math.PI / 180
+  const a = Math.sin((lat2 - lat1) * toR / 2) ** 2 + Math.cos(lat1 * toR) * Math.cos(lat2 * toR) * Math.sin((lon2 - lon1) * toR / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(a))
+}

@@ -535,7 +535,7 @@
       .a11y-fab{right:12px;bottom:calc(76px + env(safe-area-inset-bottom));width:48px;height:48px;min-width:48px;padding:0;justify-content:center;gap:0}
       .a11y-fab span{display:none}
       .a11y-panel{right:12px;bottom:calc(136px + env(safe-area-inset-bottom));max-height:min(60vh,440px)}
-      .nav-mobile{position:fixed;z-index:220;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:8px 8px max(8px,env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+      .nav-mobile{position:fixed;z-index:220;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:8px 8px max(8px,env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
       body.dark-mode .nav-mobile{background:rgba(16,31,25,.97)}
       .mobile-item{min-height:52px;border:0;border-radius:12px;background:transparent;color:#58675f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:calc(10px * var(--text-scale));font-weight:750;text-decoration:none}
       body.dark-mode .mobile-item{color:#c9d6ce}
@@ -601,6 +601,140 @@
        navigazione in basso: la regola mobile (riga ~535) veniva annullata da
        quella generale definita dopo, e il pulsante copriva la voce «Salvati». */
     @media(max-width:700px){.a11y-fab{right:12px;bottom:calc(76px + env(safe-area-inset-bottom));width:48px;height:48px;min-width:48px;padding:0;justify-content:center;gap:0}.a11y-fab span{display:none}}
+
+    /* ---------- Orari: colori in stile Probus (tutto il sito) ----------
+       grigio = orario programmato · verde = previsione in tempo reale */
+    :root{--time-live:#0f7a37;--time-live-soft:#e2f4e8;--time-sched:#6b7480;--time-sched-soft:#eef0f2;--time-cancel:#b42318}
+    body.dark-mode{--time-live:#4fd486;--time-live-soft:#1b3a28;--time-sched:#a3acb6;--time-sched-soft:#2a3333;--time-cancel:#ff9d97}
+    body.high-contrast{--time-live:#055a26;--time-sched:#3d4550}
+    .scheduled-label{background:var(--time-sched-soft)!important;color:var(--time-sched)!important}
+    .live-label{background:var(--time-live-soft)!important;color:var(--time-live)!important}
+    .live-label::before{content:"";width:12px;height:12px;flex:0 0 auto;background:currentColor;-webkit-mask:var(--live-mask) center/contain no-repeat;mask:var(--live-mask) center/contain no-repeat}
+    :root{--live-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='6' cy='18' r='2.6'/%3E%3Cpath d='M4 10.5a9.5 9.5 0 0 1 9.5 9.5' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M4 3.5A16.5 16.5 0 0 1 20.5 20' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E")}
+    .eta-live,.departure-eta strong.eta-live,.route-state strong.eta-live{color:var(--time-live)}
+    .eta-scheduled,.departure-eta strong.eta-scheduled,.route-state strong.eta-scheduled{color:var(--time-sched)}
+    .eta-cancelled,.departure-eta strong.eta-cancelled{color:var(--time-cancel);text-decoration:line-through}
+    .stop-sequence .seq-time{color:var(--time-sched);font-variant-numeric:tabular-nums;font-weight:700}
+
+    /* ---------- Viaggia in continente ---------- */
+    .ct-city-card{margin-bottom:16px}
+    .ct-city-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;flex-wrap:wrap}
+    .ct-city-head p{color:var(--muted);font-size:calc(13px * var(--text-scale));margin:4px 0 0}
+    .ct-legend{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:calc(12px * var(--text-scale));color:var(--muted)}
+    .ct-legend-item{display:inline-flex;align-items:center;gap:6px}
+    .ct-cities{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+    .ct-city{display:flex;align-items:center;gap:12px;min-height:64px;padding:11px 16px;border:1.5px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);text-align:left;min-width:220px}
+    .ct-city[aria-checked="true"]{border-color:var(--green-800);background:var(--green-050);box-shadow:inset 0 0 0 1px var(--green-800)}
+    .ct-city[disabled]{opacity:.55;cursor:not-allowed}
+    .ct-city strong{display:block;font-size:calc(15px * var(--text-scale))}
+    .ct-city span{display:block;font-size:calc(11.5px * var(--text-scale));color:var(--muted)}
+    .ct-city .ct-city-mark{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#8a1538;color:#f6c344;font-weight:900;font-size:calc(13px * var(--text-scale));flex:0 0 auto}
+    .ct-rt-status{margin:12px 0 0;font-size:calc(12px * var(--text-scale));color:var(--muted);display:flex;align-items:center;gap:7px;min-height:18px}
+    .ct-rt-status .dot{width:8px;height:8px;border-radius:50%;background:var(--time-sched);flex:0 0 auto}
+    .ct-rt-status.is-live .dot{background:var(--time-live);box-shadow:0 0 0 3px var(--time-live-soft);animation:ct-pulse 2s infinite}
+    @keyframes ct-pulse{50%{box-shadow:0 0 0 6px transparent}}
+    .ct-tabs{display:flex;gap:6px;margin:0 0 16px;overflow-x:auto;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;width:max-content;max-width:100%}
+    .ct-tab{border:0;background:transparent;color:var(--muted);font-weight:750;font-size:calc(13px * var(--text-scale));min-height:42px;padding:8px 16px;border-radius:999px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+    .ct-tab[aria-selected="true"]{background:var(--green-900);color:#fff}
+    body.dark-mode .ct-tab[aria-selected="true"]{background:#a6c5b1;color:#102b24}
+    .ct-badge{background:var(--time-cancel);color:#fff;border-radius:999px;font-size:calc(10px * var(--text-scale));padding:1px 6px;font-weight:850}
+    .ct-layout{margin-top:16px}
+    .ct-mini-map{margin-top:14px}
+    .ct-mini-map .map-canvas{height:300px}
+    .ct-saved{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+    .ct-saved-list{display:flex;gap:6px;flex-wrap:wrap}
+    .ct-chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;min-height:36px;padding:5px 12px;font-size:calc(12px * var(--text-scale));font-weight:700;display:inline-flex;align-items:center;gap:6px}
+    .ct-chip:hover{border-color:var(--green-800)}
+    .ct-stop{padding:12px;border:1px solid var(--line);border-radius:15px;background:var(--surface);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;width:100%;color:var(--ink)}
+    .ct-stop:hover,.ct-stop[aria-current="true"]{border-color:var(--green-800);background:var(--green-050)}
+    .ct-stop h3{margin:0;font-size:calc(.9rem * var(--text-scale))}
+    .ct-stop p{margin:2px 0 0;font-size:calc(.74rem * var(--text-scale));color:var(--muted)}
+    .ct-stop .ct-badges{margin-top:6px}
+    .ct-stop-dist{font-size:calc(.74rem * var(--text-scale));color:var(--muted);font-weight:700;white-space:nowrap}
+    .ct-badges{display:flex;flex-wrap:wrap;gap:4px}
+    .ct-line{display:inline-grid;place-items:center;min-width:34px;height:24px;padding:0 6px;border-radius:7px;background:#1c4f9c;color:#fff;font-weight:900;font-size:calc(.72rem * var(--text-scale));letter-spacing:-.01em;line-height:1}
+    .ct-line[data-mode="tram"]{background:#d96d0e}
+    .ct-line[data-mode="metro"]{background:#b11c2e}
+    .ct-line[data-mode="treno"]{background:#185a8b}
+    .ct-line.big{min-width:48px;height:38px;border-radius:10px;font-size:calc(.95rem * var(--text-scale))}
+    .ct-board{position:sticky;top:96px;align-self:start}
+    .ct-board-tools{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+    .ct-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;background:var(--surface-soft)}
+    .ct-seg button{border:0;background:transparent;border-radius:999px;min-height:34px;padding:4px 12px;font-size:calc(12px * var(--text-scale));font-weight:750;color:var(--muted)}
+    .ct-seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+    .ct-departures{display:grid;gap:8px;margin-top:12px}
+    .ct-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+    .ct-row-head strong{display:block;font-size:calc(.9rem * var(--text-scale));line-height:1.25}
+    .ct-row-head span{display:block;font-size:calc(.72rem * var(--text-scale));color:var(--muted);margin-top:2px}
+    .ct-times{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+    .ct-time{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;padding:4px 2px;font-weight:850;font-variant-numeric:tabular-nums;font-size:calc(.86rem * var(--text-scale));color:var(--time-sched);white-space:nowrap;border-radius:8px;cursor:pointer}
+    button.ct-time:hover{background:var(--surface-soft)}
+    .ct-time.first{font-size:calc(1.18rem * var(--text-scale));letter-spacing:-.03em}
+    .ct-time.is-live{color:var(--time-live)}
+    .ct-time.is-scheduled{color:var(--time-sched)}
+    .ct-time.is-cancelled,.ct-time.is-skipped{color:var(--time-cancel);text-decoration:line-through;font-weight:700}
+    .ct-time.is-stale{color:var(--time-sched);font-style:italic}
+    .ct-live-icon{width:.8em;height:.8em;background:currentColor;-webkit-mask:var(--live-mask) center/contain no-repeat;mask:var(--live-mask) center/contain no-repeat;animation:ct-blink 1.6s ease-in-out infinite}
+    @keyframes ct-blink{50%{opacity:.35}}
+    .ct-occ{display:inline-flex;gap:1px;align-items:flex-end;margin-left:2px;vertical-align:middle}
+    .ct-occ i{width:5px;height:10px;border-radius:2px 2px 1px 1px;background:var(--line-strong)}
+    .ct-occ[data-level="1"] i:nth-child(-n+1),.ct-occ[data-level="2"] i:nth-child(-n+2),.ct-occ[data-level="3"] i{background:currentColor}
+    .ct-occ[data-level="1"]{color:#1f8a4c}.ct-occ[data-level="2"]{color:#c27c0e}.ct-occ[data-level="3"]{color:#c0392b}
+    .ct-legend .ct-occ{color:#c27c0e}
+    .ct-time-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-align:left;color:var(--ink);width:100%}
+    .ct-time-row:hover{border-color:var(--green-800)}
+    .ct-time-row .ct-when{text-align:right}
+    .ct-time-row .ct-when small{display:block;font-size:calc(.66rem * var(--text-scale));color:var(--muted);font-weight:700}
+    .ct-meta{font-size:calc(.7rem * var(--text-scale));color:var(--muted)}
+    .ct-alert{border:1px solid #f1d29a;background:#fff8e8;border-radius:14px;padding:12px 14px;margin-top:10px;color:#5f430d}
+    body.dark-mode .ct-alert{background:#3a3218;border-color:#6b5a25;color:#f2e2b8}
+    .ct-alert strong{display:block;font-size:calc(.86rem * var(--text-scale))}
+    .ct-alert p{margin:4px 0 0;font-size:calc(.78rem * var(--text-scale));white-space:pre-line}
+    .ct-alert .ct-badges{margin-top:7px}
+    .ct-alert small{display:block;margin-top:6px;font-size:calc(.7rem * var(--text-scale));opacity:.85}
+    .ct-alerts{display:grid;gap:4px;margin-top:6px}
+    .ct-line-grid{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px;max-height:340px;overflow:auto;padding:2px}
+    .ct-line-grid button{border:0;background:transparent;padding:0;border-radius:9px}
+    .ct-line-grid button .ct-line{min-width:52px;height:40px;font-size:calc(.9rem * var(--text-scale))}
+    .ct-line-grid button:focus-visible .ct-line,.ct-line-grid button[aria-pressed="true"] .ct-line{outline:3px solid var(--focus);outline-offset:2px}
+    .ct-line-detail{margin-top:16px}
+    .ct-dir{margin-top:12px;flex-wrap:wrap;border-radius:16px}
+    .ct-line-layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;margin-top:14px;align-items:start}
+    .ct-line-map-card{border:1px solid var(--line);border-radius:18px;position:sticky;top:96px}
+    .ct-line-stops{list-style:none;margin:0;padding:0;max-height:560px;overflow:auto}
+    .ct-line-stops li{position:relative;padding:0 0 0 30px}
+    .ct-line-stops li::before{content:"";position:absolute;left:11px;top:0;bottom:0;width:4px;background:var(--line-color,#1c4f9c);opacity:.85}
+    .ct-line-stops li:first-child::before{top:50%}.ct-line-stops li:last-child::before{bottom:50%}
+    .ct-line-stops li::after{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:50%;background:var(--surface);border:3px solid var(--line-color,#1c4f9c)}
+    .ct-line-stops button{width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:9px 6px;border-radius:10px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+    .ct-line-stops button:hover{background:var(--surface-soft)}
+    .ct-line-stops .ct-stopname{font-size:calc(.84rem * var(--text-scale));font-weight:650}
+    .ct-line-stops .ct-stopcode{font-size:calc(.7rem * var(--text-scale));color:var(--muted)}
+    .ct-veh-here{display:inline-flex;align-items:center;gap:4px;color:var(--time-live);font-size:calc(.72rem * var(--text-scale));font-weight:850;white-space:nowrap}
+    .ct-big-map{height:min(70vh,640px)}
+    .ct-vmark{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:900;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35);position:relative}
+    .ct-vmark .arrow{position:absolute;inset:-7px;pointer-events:none}
+    .ct-vmark .arrow::before{content:"";position:absolute;left:50%;top:0;transform:translateX(-50%);border:5px solid transparent;border-bottom:6px solid #222;border-top:0}
+    .ct-smark{display:block;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid #1c4f9c;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+    .ct-trip-dialog{width:min(100% - 24px,540px);max-width:540px}
+    .ct-trip-body{padding:14px 20px 20px}
+    .ct-trip-vehicle{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:calc(.8rem * var(--text-scale));color:var(--muted);margin-bottom:10px}
+    .ct-trip-stops{list-style:none;margin:0;padding:0}
+    .ct-trip-stops li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+    .ct-trip-stops li:last-child{border-bottom:0}
+    .ct-trip-stops li.passed{opacity:.5}
+    .ct-trip-stops li.is-here .ct-stopname{font-weight:850}
+    .ct-trip-stops .ct-node{width:12px;height:12px;border-radius:50%;border:3px solid var(--line-strong);justify-self:center}
+    .ct-trip-stops li.vehicle-here .ct-node{border-color:var(--time-live);background:var(--time-live);box-shadow:0 0 0 4px var(--time-live-soft)}
+    .ct-trip-stops .ct-stopname{font-size:calc(.84rem * var(--text-scale))}
+    .ct-trip-stops .ct-tt{text-align:right;font-variant-numeric:tabular-nums;font-weight:800;font-size:calc(.84rem * var(--text-scale));white-space:nowrap}
+    .ct-trip-stops .ct-tt s{color:var(--muted);font-weight:600;margin-right:5px;font-size:.85em}
+    .ct-source{margin:18px 0 0;font-size:calc(11.5px * var(--text-scale));color:var(--muted)}
+    .ct-source a{color:inherit}
+    .nav-continente .nav-short{display:none}
+    @media(max-width:1240px){.nav-continente .nav-long{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.nav-continente .nav-short{display:inline}}
+    @media(max-width:880px){.ct-line-layout{grid-template-columns:1fr}.ct-line-map-card{position:static}.ct-board{position:static}}
+    @media(max-width:700px){.ct-tabs{width:100%}.ct-tab{flex:1 1 auto;padding:8px 10px}.ct-city{min-width:0;width:100%}.ct-row{grid-template-columns:auto minmax(0,1fr)}.ct-times{grid-column:1/-1;justify-content:flex-start}}
   </style>
 </head>
 <body>
@@ -619,6 +753,7 @@
         <button class="nav-button" type="button" data-view="lines">Linee</button>
         <button class="nav-button" type="button" data-view="map">Mappa</button>
         <button class="nav-button" type="button" data-view="alerts">Avvisi</button>
+        <button class="nav-button nav-continente" type="button" data-view="continente"><span class="nav-long">Viaggia in continente</span><span class="nav-short" aria-hidden="true">Continente</span></button>
         <button class="nav-button" type="button" data-view="saved">Salvati</button>
       </nav>
 
@@ -880,7 +1015,7 @@
                 </div>
               </div>
               <div id="departureList" class="departure-list"><div class="empty-state"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V7l8-4 8 4v13M8 20v-6h8v6"/></svg></span><div><strong>Nessuna fermata selezionata</strong><p>Quando scegli una fermata, qui trovi destinazioni e attese.</p></div></div></div>
-              <p class="board-note" id="boardNote">Il verde indica una previsione live verificata; gli orari programmati sono contrassegnati separatamente.</p>
+              <p class="board-note" id="boardNote">In verde le previsioni in tempo reale, in grigio gli orari programmati.</p>
               <div id="departureLiveStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
             </section>
           </div>
@@ -974,6 +1109,176 @@
           <p>Aggiornamento dei feed GTFS importati: ultimo import, versione e copertura di ogni operatore.</p>
           <div class="feed-grid" id="feedsStatus"></div>
         </section>
+      </div>
+    </section>
+
+    <!-- ======================= VIAGGIA IN CONTINENTE ======================= -->
+    <section class="view page-view" id="screen-continente" data-screen="continente" aria-labelledby="continenteHeading" hidden>
+      <div class="wrap">
+        <div class="page-title">
+          <p class="eyebrow">Viaggia in continente</p>
+          <h1 id="continenteHeading">Muoviti in città, in tempo reale.</h1>
+          <p>Fermate, attese e mezzi in servizio con i dati ufficiali del gestore. Il tempo reale compare solo quando il gestore invia una previsione.</p>
+        </div>
+
+        <section class="panel page-card ct-city-card" aria-labelledby="ctCityTitle">
+          <div class="ct-city-head">
+            <div>
+              <h2 id="ctCityTitle">Scegli la città</h2>
+              <p>Per ora è disponibile Roma; altre città arriveranno con i loro dati aperti.</p>
+            </div>
+            <div class="ct-legend" aria-label="Legenda degli orari">
+              <span class="ct-legend-item"><span class="ct-time is-live"><span class="ct-live-icon" aria-hidden="true"></span>4 min</span> in tempo reale</span>
+              <span class="ct-legend-item"><span class="ct-time is-scheduled">14:32</span> da orario</span>
+              <span class="ct-legend-item"><span class="ct-occ" data-level="2" aria-hidden="true"><i></i><i></i><i></i></span> affollamento (se fornito)</span>
+            </div>
+          </div>
+          <div class="ct-cities" id="ctCities" role="radiogroup" aria-label="Città"></div>
+          <p class="ct-rt-status" id="ctRtStatus" role="status" aria-live="polite"></p>
+        </section>
+
+        <div class="ct-tabs" role="tablist" aria-label="Sezioni della città">
+          <button type="button" role="tab" class="ct-tab" id="ctTab-stops" aria-controls="ctPanel-stops" aria-selected="true" data-ct-tab="stops">Fermate</button>
+          <button type="button" role="tab" class="ct-tab" id="ctTab-lines" aria-controls="ctPanel-lines" aria-selected="false" data-ct-tab="lines" tabindex="-1">Linee</button>
+          <button type="button" role="tab" class="ct-tab" id="ctTab-map" aria-controls="ctPanel-map" aria-selected="false" data-ct-tab="map" tabindex="-1">Mappa live</button>
+          <button type="button" role="tab" class="ct-tab" id="ctTab-alerts" aria-controls="ctPanel-alerts" aria-selected="false" data-ct-tab="alerts" tabindex="-1">Avvisi <span class="ct-badge" id="ctAlertsCount" hidden></span></button>
+        </div>
+
+        <!-- Fermate -->
+        <div class="ct-panel" id="ctPanel-stops" role="tabpanel" aria-labelledby="ctTab-stops">
+          <section class="panel page-card" aria-labelledby="ctStopSearchTitle">
+            <h2 id="ctStopSearchTitle">Cerca una fermata</h2>
+            <p>Scrivi il nome della fermata o il numero della palina, oppure usa la tua posizione.</p>
+            <form id="ctStopForm" novalidate>
+              <div class="search-row">
+                <div class="field autocomplete">
+                  <label for="ctStopInput">Fermata o numero palina</label>
+                  <input id="ctStopInput" type="search" placeholder="Es. Termini oppure 70101" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ctStopOptions">
+                  <div class="suggestions" id="ctStopOptions" role="listbox" aria-label="Fermate suggerite" hidden></div>
+                </div>
+                <button class="btn btn-secondary" type="submit">Cerca</button>
+                <button class="btn btn-primary" type="button" id="ctNearby">Vicino a me</button>
+              </div>
+            </form>
+            <div class="ct-saved" id="ctSaved" hidden>
+              <span class="service-chips-label">Le mie fermate:</span>
+              <div class="ct-saved-list" id="ctSavedList"></div>
+            </div>
+          </section>
+
+          <div class="nearby-layout ct-layout">
+            <section aria-labelledby="ctListTitle">
+              <div class="section-title"><h2 id="ctListTitle">Fermate</h2><span class="map-meta" id="ctListMeta"></span></div>
+              <div id="ctStopList" class="nearby-list">
+                <div class="empty-state"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg></span><div><strong>Nessuna fermata selezionata</strong><p>Cerca una fermata o usa «Vicino a me».</p></div></div>
+              </div>
+              <section class="panel map-card ct-mini-map" aria-labelledby="ctStopsMapTitle">
+                <div class="map-head"><div><h2 id="ctStopsMapTitle">Mappa</h2><div class="map-meta" id="ctStopsMapMeta">Fermate trovate</div></div></div>
+                <div id="ctStopsMap" class="map-canvas" role="application" aria-label="Mappa delle fermate trovate. Le stesse fermate sono elencate in forma testuale."></div>
+              </section>
+            </section>
+
+            <section id="ctBoard" class="panel stop-board ct-board" aria-labelledby="ctBoardTitle">
+              <div class="board-heading">
+                <div>
+                  <h2 id="ctBoardTitle">Prossimi arrivi</h2>
+                  <p id="ctBoardSub">Seleziona una fermata per vedere le attese.</p>
+                </div>
+                <div class="board-actions">
+                  <button type="button" id="ctFavorite" class="refresh-button" disabled>Salva</button>
+                  <button type="button" id="ctRefresh" class="refresh-button" disabled>Aggiorna</button>
+                </div>
+              </div>
+              <div class="ct-board-tools" id="ctBoardTools" hidden>
+                <div class="ct-lines-here" id="ctLinesHere"></div>
+                <div class="ct-seg" role="group" aria-label="Ordina gli arrivi">
+                  <button type="button" data-ct-sort="line" aria-pressed="true">Per linea</button>
+                  <button type="button" data-ct-sort="time" aria-pressed="false">Per orario</button>
+                </div>
+              </div>
+              <div id="ctBoardAlerts"></div>
+              <div id="ctDepartures" class="ct-departures">
+                <div class="empty-state"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><strong>Attese in tempo reale</strong><p>In verde le previsioni live del gestore, in grigio gli orari programmati.</p></div></div>
+              </div>
+              <p class="board-note" id="ctBoardNote"></p>
+              <div id="ctLive" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Linee -->
+        <div class="ct-panel" id="ctPanel-lines" role="tabpanel" aria-labelledby="ctTab-lines" hidden>
+          <section class="panel page-card" aria-labelledby="ctLineSearchTitle">
+            <h2 id="ctLineSearchTitle">Cerca una linea</h2>
+            <p>Numero o nome della linea: bus, tram e metropolitana.</p>
+            <div class="search-row ct-line-search">
+              <div class="field">
+                <label for="ctLineInput">Linea</label>
+                <input id="ctLineInput" type="search" placeholder="Es. 64, 8, Metro A" autocomplete="off">
+              </div>
+            </div>
+            <div class="service-chips" role="group" aria-label="Tipo di mezzo">
+              <span class="service-chips-label">Mezzi:</span>
+              <label class="check-label"><input type="checkbox" name="ctMode" value="bus" checked> Bus</label>
+              <label class="check-label"><input type="checkbox" name="ctMode" value="tram" checked> Tram</label>
+              <label class="check-label"><input type="checkbox" name="ctMode" value="metro" checked> Metro</label>
+              <label class="check-label"><input type="checkbox" name="ctMode" value="altro" checked> Altro</label>
+            </div>
+            <div class="ct-line-grid" id="ctLineGrid" aria-live="polite"></div>
+          </section>
+          <section class="panel page-card ct-line-detail" id="ctLineDetail" aria-labelledby="ctLineTitle" hidden>
+            <div class="board-heading">
+              <div><h2 id="ctLineTitle">Linea</h2><p id="ctLineSub"></p></div>
+              <div class="board-actions"><button type="button" class="refresh-button" id="ctLineRefresh">Aggiorna</button></div>
+            </div>
+            <div class="ct-seg ct-dir" id="ctLineDirs" role="group" aria-label="Direzione"></div>
+            <div id="ctLineAlerts"></div>
+            <div class="ct-line-layout">
+              <ol class="ct-line-stops" id="ctLineStops"></ol>
+              <section class="map-card ct-line-map-card" aria-label="Mappa della linea">
+                <div id="ctLineMap" class="map-canvas" role="application" aria-label="Mappa del percorso con i mezzi in servizio. Le fermate sono elencate a fianco."></div>
+              </section>
+            </div>
+          </section>
+        </div>
+
+        <!-- Mappa live -->
+        <div class="ct-panel" id="ctPanel-map" role="tabpanel" aria-labelledby="ctTab-map" hidden>
+          <section class="panel map-card" aria-labelledby="ctMapTitle">
+            <div class="map-head">
+              <div><h2 id="ctMapTitle">Mezzi in tempo reale</h2><div class="map-meta" id="ctMapMeta">Avvicina la mappa per vedere fermate e mezzi.</div></div>
+              <button type="button" class="refresh-button" id="ctMapLocate">Centra posizione</button>
+            </div>
+            <div id="ctMap" class="map-canvas ct-big-map" role="application" aria-label="Mappa dei mezzi in servizio e delle fermate. Tocca una fermata per le attese."></div>
+          </section>
+        </div>
+
+        <!-- Avvisi -->
+        <div class="ct-panel" id="ctPanel-alerts" role="tabpanel" aria-labelledby="ctTab-alerts" hidden>
+          <section class="panel page-card" aria-labelledby="ctAlertsTitle">
+            <div class="board-heading">
+              <div><h2 id="ctAlertsTitle">Avvisi del gestore</h2><p>Deviazioni, sospensioni e modifiche al servizio pubblicate dal gestore.</p></div>
+              <div class="board-actions"><button type="button" class="refresh-button" id="ctAlertsRefresh">Aggiorna</button></div>
+            </div>
+            <div id="ctAlertsList" class="ct-alerts"></div>
+          </section>
+        </div>
+
+        <!-- Dettaglio corsa -->
+        <dialog id="ctTripDialog" class="ct-trip-dialog" aria-labelledby="ctTripTitle">
+          <div class="modal-card">
+            <div class="modal-head">
+              <div><h2 id="ctTripTitle">Corsa</h2><p id="ctTripSub"></p></div>
+              <button class="modal-close" type="button" id="ctTripClose" aria-label="Chiudi il dettaglio della corsa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div class="ct-trip-body">
+              <div id="ctTripVehicle" class="ct-trip-vehicle"></div>
+              <ol id="ctTripStops" class="ct-trip-stops"></ol>
+            </div>
+          </div>
+        </dialog>
+
+        <p class="ct-source" id="ctSource"></p>
       </div>
     </section>
 
@@ -1073,6 +1378,7 @@
         <a href="/documenti-legali/pagine/accessibilita">Accessibilità</a>
         <a href="/documenti-legali/pagine/cookie-e-tecnologie">Cookie</a>
         <a href="#impostazioni" data-view-link="settings">Impostazioni</a>
+        <a href="#continente" data-view-link="continente">Viaggia in continente</a>
         <a href="#salvati" data-view-link="saved">Account e preferiti</a>
         <a href="https://www.sardegnamobilita.it/" target="_blank" rel="noopener">Sardegna Mobilità</a>
       </div>
@@ -1084,6 +1390,7 @@
     <a class="mobile-item" href="#fermate" data-view-link="stops"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg>Fermate</a>
     <a class="mobile-item" href="#linee" data-view-link="lines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19V5m14 14V5M5 8h14M5 16h14"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/></svg>Linee</a>
     <a class="mobile-item" href="#salvati" data-view-link="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z"/></svg>Salvati</a>
+      <a class="mobile-item" href="#continente" data-view-link="continente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-5h6v5M9 11h.01M15 11h.01"/></svg>Continente</a>
   </nav>
 
   <!-- ======================= FINESTRA DI ACCESSO ======================= -->

@@ -371,49 +371,129 @@ let geoQueued = null
 let geoBusy = false
 let geoLastCall = 0
 
-function fetchGeoTerm(term, key) {
+// Nome del comune di un risultato Nominatim (addressdetails=1).
+function geoTown(row) {
+  const a = row?.address || {}
+  return a.city || a.town || a.village || a.municipality || a.hamlet || ''
+}
+
+function normTown(value) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split('/')
+    .map((part) => part.replace(/[^a-z' ]/g, '').trim())
+}
+
+async function nominatim(params, timeoutMs = 5000) {
   const wait = Math.max(0, geoLastCall + 1100 - Date.now())
   geoLastCall = Date.now() + wait
+  if (wait) await new Promise((r) => setTimeout(r, wait))
+  geoLastCall = Date.now()
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const query = new URLSearchParams({
+      format: 'jsonv2',
+      limit: '5',
+      addressdetails: '1',
+      'accept-language': 'it',
+      countrycodes: 'it',
+      viewbox: '7.95,41.65,10.55,38.65',
+      bounded: '1',
+      ...params,
+    })
+    const response = await fetch(`https://nominatim.openstreetmap.org/search?${query}`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+    if (!response.ok) return []
+    const rows = await response.json()
+    return Array.isArray(rows) ? rows : []
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function geoPlace(row) {
+  const displayName = String(row.display_name || '')
+  const parts = displayName.split(',').map((p) => p.trim()).filter(Boolean)
+  const label = (row.name && row.name.length > 1 && row.name !== displayName)
+    ? row.name
+    : (parts[0] || displayName)
+  const t = String(row.addresstype || row.type || '')
+  const kind =
+    ['house', 'road', 'residential', 'tertiary', 'secondary', 'primary', 'pedestrian', 'living_street', 'unclassified', 'service', 'square'].includes(t) ? 'Indirizzo' :
+    ['suburb', 'neighbourhood', 'quarter', 'village', 'town', 'city', 'municipality'].includes(t) ? 'Località' :
+    'Luogo'
+  const town = geoTown(row)
+  const province = row.address?.county || row.address?.province || ''
+  const context = town
+    ? `${town}${province && normTown(province)[0] !== normTown(town)[0] ? ` (${province})` : ''}`
+    : parts.slice(1, 3).join(', ')
+  return {
+    kind: 'place',
+    label,
+    subtitle: `${kind} · ${context || 'Sardegna'}`,
+    town,
+    lat: Number(row.lat),
+    lon: Number(row.lon),
+    source: 'openstreetmap',
+  }
+}
+
+// Geocodifica di un termine. Con «via, Comune» Nominatim interpreta spesso il
+// comune come PROVINCIA omonima (es. «Via Dante, Nuoro» -> Mamoiada, «Via
+// Manno, Cagliari» -> Villaputzu) o non trova la via se in OSM ha il nome
+// completo («Via Giacomo Matteotti»): il sito proponeva in silenzio un altro
+// paese. Ora: i risultati nel comune scritto vengono prima; se nessuno è in
+// quel comune si propone in testa il CENTRO del comune (il percorso parte
+// dalla fermata più vicina) e gli altri paesi restano visibili nel sottotitolo.
+function fetchGeoTerm(term, key) {
   const run = async () => {
-    if (wait) await new Promise((r) => setTimeout(r, wait))
-    geoLastCall = Date.now()
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 5000)
     try {
-      const url =
-        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5` +
-        `&addressdetails=0&accept-language=it&countrycodes=it` +
-        `&viewbox=7.95,41.65,10.55,38.65&bounded=1` +
-        `&q=${encodeURIComponent(term)}`
-      const response = await fetch(url, {
-        headers: { Accept: 'application/json' },
-        signal: controller.signal,
-      })
-      if (!response.ok) return []
-      const rows = await response.json()
-      const seen = new Set()
-      const places = (Array.isArray(rows) ? rows : [])
-        .map((row) => {
-          const displayName = String(row.display_name || '')
-          const parts = displayName.split(',').map((p) => p.trim()).filter(Boolean)
-          const label = (row.name && row.name.length > 1 && row.name !== displayName)
-            ? row.name
-            : (parts[0] || displayName)
-          const context = parts.slice(1, 3).join(', ')
-          const t = String(row.addresstype || row.type || '')
-          const kind =
-            t === 'house' || t === 'road' ? 'Indirizzo' :
-            ['suburb', 'neighbourhood', 'quarter', 'village', 'town', 'city', 'municipality'].includes(t) ? 'Località' :
-            'Luogo'
-          return {
-            kind: 'place',
-            label,
-            subtitle: `${kind} · ${context || 'Sardegna'}`,
-            lat: Number(row.lat),
-            lon: Number(row.lon),
-            source: 'openstreetmap',
+      const rows = await nominatim({ q: term })
+      const comma = term.lastIndexOf(',')
+      const typedTown = comma > 0 ? term.slice(comma + 1).trim() : ''
+      let places = rows.map(geoPlace)
+      if (typedTown.length >= 3) {
+        const wanted = normTown(typedTown)[0]
+        const inTown = (place) => normTown(place.town).includes(wanted)
+        const matching = places.filter(inTown)
+        if (matching.length) {
+          places = [...matching, ...places.filter((place) => !inTown(place))]
+        } else {
+          const townRows = await nominatim({ q: typedTown, limit: '8' })
+          const settlement = townRows.find((row) =>
+            ['city', 'town', 'village', 'municipality'].includes(String(row.addresstype || '')) &&
+            normTown(geoTown(row) || row.name).includes(wanted)
+          ) || townRows.find((row) => normTown(row.name).includes(wanted) &&
+            String(row.addresstype || '') !== 'county' && String(row.addresstype || '') !== 'province')
+          if (settlement) {
+            const center = geoPlace(settlement)
+            // la via cercata solo dentro un riquadro di ~5 km attorno al
+            // comune (es. «Via Manno, Cagliari» -> Via Giuseppe Manno)
+            const street = term.slice(0, comma).trim()
+            const d = 0.045
+            const local = street.length >= 3
+              ? (await nominatim({
+                  q: street,
+                  viewbox: `${center.lon - d},${center.lat + d},${center.lon + d},${center.lat - d}`,
+                })).map(geoPlace).filter(inTown)
+              : []
+            if (local.length) {
+              places = [...local, ...places]
+            } else places = [{
+              ...center,
+              label: center.town || settlement.name || typedTown,
+              subtitle: `Centro del comune · via non trovata in ${center.town || typedTown}`,
+            }, ...places]
           }
-        })
+        }
+      }
+      const seen = new Set()
+      places = places
         .filter((place) => place.label && Number.isFinite(place.lat) && Number.isFinite(place.lon))
         .filter((place) => {
           const dedupeKey = `${place.label}·${place.subtitle}`
@@ -421,12 +501,11 @@ function fetchGeoTerm(term, key) {
           seen.add(dedupeKey)
           return true
         })
+        .slice(0, 5)
       geoCache.set(key, { at: Date.now(), places })
       return places
     } catch {
       return []
-    } finally {
-      clearTimeout(timer)
     }
   }
   return run()
@@ -899,13 +978,15 @@ export async function searchJourneys({ origin, destination, datetime, modes, max
   const allowed = new Set(Array.isArray(modes) && modes.length ? modes : ['bus', 'train', 'other'])
 
   let itineraries = (data?.itineraries || []).map((it) => ({
-    transfers: it.type === 'one_transfer' ? 1 : 0,
+    transfers: it.type === 'two_transfer' ? 2 : it.type === 'one_transfer' ? 1 : 0,
     departure: isoFromService(serviceDate, it.depart_seconds),
     arrival: isoFromService(serviceDate, it.arrive_seconds),
     duration_minutes: Math.max(1, Math.round((it.duration_seconds || 0) / 60)),
     origin_walk_meters: it.origin_walk_meters || 0,
     dest_walk_meters: it.dest_walk_meters || 0,
     transfer_wait_seconds: it.transfer_wait_seconds || null,
+    transfer_walk_meters: it.transfer_walk_meters || 0,
+    transfer_walks: Array.isArray(it.transfer_walks) ? it.transfer_walks : null,
     legs: (it.legs || []).map((leg) => ({
       mode: routeMode(leg.route_type),
       line: leg.route_short_name || leg.route_long_name || '',
@@ -922,33 +1003,42 @@ export async function searchJourneys({ origin, destination, datetime, modes, max
     })),
   }))
 
-  // Cambio con tratto a piedi fra le due corse (transfer_walk_meters dal
-  // routing): inserisce la gamba «A piedi» nella timeline.
+  // Cambi con tratto a piedi fra corse consecutive (transfer_walks dal
+  // routing, uno per cambio; 1 o 2 cambi): inserisce la gamba «A piedi».
   for (const it of itineraries) {
-    const walkMeters = Math.round(Number(it.transfer_walk_meters) || 0)
-    if (it.transfers === 1 && walkMeters > 40 && (it.legs || []).length === 2) {
-      const [leg1, leg2] = it.legs
-      const minutes = walkMinutes(walkMeters)
-      const walkLeg = {
-        mode: 'walk',
-        line: '',
-        agency: 'A piedi',
-        from: leg1.to,
-        to: leg2.from,
-        departure: leg1.arrival,
-        arrival: shiftIso(leg1.arrival, minutes) || leg2.departure,
-        feed_id: null,
-        trip_id: null,
-        walk_meters: walkMeters,
-        shape: null,
+    const transit = it.legs || []
+    if (transit.length < 2) continue
+    const walks = it.transfer_walks || [it.transfer_walk_meters]
+    const legs = [transit[0]]
+    for (let k = 1; k < transit.length; k += 1) {
+      const prev = transit[k - 1]
+      const next = transit[k]
+      const walkMeters = Math.round(Number(walks[k - 1]) || 0)
+      if (walkMeters > 40) {
+        const minutes = walkMinutes(walkMeters)
+        legs.push({
+          mode: 'walk',
+          line: '',
+          agency: 'A piedi',
+          from: prev.to,
+          to: next.from,
+          departure: prev.arrival,
+          arrival: shiftIso(prev.arrival, minutes) || next.departure,
+          feed_id: null,
+          trip_id: null,
+          walk_meters: walkMeters,
+          shape: null,
+        })
       }
-      it.legs = [leg1, walkLeg, leg2]
+      legs.push(next)
     }
+    it.legs = legs
   }
 
   // Filtri lato client: mezzi selezionati e numero massimo di cambi.
   itineraries = itineraries.filter((it) => {
-    if (Number(max_transfers) === 0 && it.transfers > 0) return false
+    const maxT = Number.isFinite(Number(max_transfers)) ? Number(max_transfers) : 2
+    if (it.transfers > maxT) return false
     const transit = it.legs.filter((leg) => leg.mode !== 'walk')
     if (!transit.length) return false
     return transit.every((leg) => allowed.has(leg.mode))

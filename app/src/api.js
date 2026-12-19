@@ -525,6 +525,9 @@ export async function geocodeInCity(term, viewbox) {
       const p = geoPlace(row)
       return { label: p.label, subtitle: String(p.subtitle || p.kind || '').replace(/ · Sardegna$/, ''), lat: Number(row.lat), lon: Number(row.lon) }
     }).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon))
+      // una sola voce per luogo: stessi nome e zona entro ~400 m (tratti di strada, ingressi)
+      .filter((p, i, all) => !all.slice(0, i).some((q) => q.label === p.label && q.subtitle.replace(/^\S+ · /, '') === p.subtitle.replace(/^\S+ · /, '') &&
+        Math.abs(q.lat - p.lat) < 0.004 && Math.abs(q.lon - p.lon) < 0.005))
     cityGeoCache.set(key, { at: Date.now(), places })
     return places
   } catch {

@@ -4,7 +4,7 @@
 
 import L from 'leaflet'
 import { CITIES, continenteApi as api } from './continente-api.js'
-import { getPosition, blockedHelp } from './geo.js'
+import { getPosition, explainGeoError } from './geo.js'
 
 const $id = (id) => document.getElementById(id)
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false
@@ -365,10 +365,10 @@ export function initContinente({ announce } = {}) {
         btn.disabled = false
         btn.textContent = 'Vicino a me'
       }
-    }, (err) => {
+    }, async (err) => {
       btn.disabled = false
       btn.textContent = 'Vicino a me'
-      $id('ctListMeta').textContent = err.code === 1 ? blockedHelp() : 'Non è stato possibile leggere la posizione: attiva la localizzazione del telefono o cerca la fermata per nome o numero.'
+      $id('ctListMeta').textContent = await explainGeoError(err)
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 })
   }
 
@@ -1178,7 +1178,7 @@ export function initContinente({ announce } = {}) {
       const far = haversine(p.coords.latitude, p.coords.longitude, c.center[0], c.center[1]) > 40000
       map.setView(far ? c.center : [p.coords.latitude, p.coords.longitude], 16)
       if (far) $id('ctMapMeta').textContent = `Sei lontano da ${c.name}: la mappa resta sul centro.`
-    }, (err) => { $id('ctMapMeta').textContent = err.code === 1 ? blockedHelp() : 'Non è stato possibile leggere la posizione.' }, { timeout: 15000 })
+    }, async (err) => { $id('ctMapMeta').textContent = await explainGeoError(err) }, { timeout: 15000 })
   })
 
   async function loadBigMap() {

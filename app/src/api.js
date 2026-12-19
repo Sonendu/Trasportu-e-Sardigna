@@ -1282,6 +1282,68 @@ export async function searchLines(q, limit = 30) {
   })
 }
 
+// Orario della linea per direzione e giorno (Sardegna): tutte le corse attive
+// quel giorno, con l'orario di partenza a ogni fermata. Solo letture pubbliche
+// (trips, stop_times, stops), a blocchi per restare sotto le 1000 righe di
+// PostgREST. Restituisce { date, stops:[{id,name}], trips:[{headsign,times:{stopId:secs},last}] }.
+export async function lineTimetable(line, directionKey, date) {
+  const key = `linett:${line?.route_id}:${directionKey}:${date}`
+  return cached(key, API_TTL.lineDetail, async () => {
+    const services = await rpc('active_service_ids', { p_date: date }).catch(() => [])
+    const active = new Set((Array.isArray(services) ? services : [])
+      .filter((row) => row.operator_id === line.operator_id).map((row) => row.gtfs_service_id))
+    if (!active.size) return { date, stops: [], trips: [] }
+    const rows = await restGet(`/trips?select=id,gtfs_service_id,direction_id,headsign&route_id=eq.${line.route_id}&limit=3000`)
+    const trips = (Array.isArray(rows) ? rows : []).filter((t) => active.has(t.gtfs_service_id) &&
+      (t.direction_id == null ? 'x' : String(t.direction_id)) === String(directionKey))
+    if (!trips.length) return { date, stops: [], trips: [] }
+    const chunks = []
+    for (let i = 0; i < trips.length; i += 12) chunks.push(trips.slice(i, i + 12))
+    const times = []
+    // massimo 6 richieste alla volta
+    for (let i = 0; i < chunks.length; i += 6) {
+      const part = await Promise.all(chunks.slice(i, i + 6).map((c) => restGet(
+        `/stop_times?select=trip_id,stop_id,stop_sequence,departure_seconds,arrival_seconds&trip_id=in.(${c.map((t) => t.id).join(',')})&order=trip_id,stop_sequence&limit=1000`,
+      ).catch(() => [])))
+      for (const p of part) if (Array.isArray(p)) times.push(...p)
+    }
+    const byTrip = new Map()
+    for (const r of times) {
+      if (!byTrip.has(r.trip_id)) byTrip.set(r.trip_id, [])
+      byTrip.get(r.trip_id).push(r)
+    }
+    // ordine delle fermate: si parte dalla corsa più lunga e si inseriscono
+    // le fermate delle altre dopo la loro fermata precedente
+    const seqs = [...byTrip.values()].map((l) => l.sort((a, b) => a.stop_sequence - b.stop_sequence).map((r) => r.stop_id))
+    seqs.sort((a, b) => b.length - a.length)
+    const order = [...(seqs[0] || [])]
+    for (const sq of seqs.slice(1)) {
+      let prev = -1
+      for (const id of sq) {
+        const at = order.indexOf(id)
+        if (at >= 0) { prev = at; continue }
+        order.splice(prev + 1, 0, id)
+        prev += 1
+      }
+    }
+    const names = new Map()
+    for (let i = 0; i < order.length; i += 80) {
+      const ids = order.slice(i, i + 80)
+      const st = await restGet(`/stops?id=in.(${ids.join(',')})&select=id,name&limit=200`).catch(() => [])
+      for (const s of Array.isArray(st) ? st : []) names.set(s.id, s.name)
+    }
+    const tripInfo = new Map(trips.map((t) => [t.id, t]))
+    const out = []
+    for (const [tripId, list] of byTrip) {
+      const t = {}
+      for (const r of list) t[r.stop_id] = r.departure_seconds ?? r.arrival_seconds
+      const last = list[list.length - 1]
+      out.push({ headsign: tripInfo.get(tripId)?.headsign || names.get(last?.stop_id) || '', times: t, last: last?.stop_id })
+    }
+    return { date, stops: order.map((id) => ({ id, name: names.get(id) || 'Fermata' })), trips: out }
+  })
+}
+
 export async function lineDetail(line) {
   const lineKey = `linedetail:${line?.feed_id || ''}:${line?.route_id || line?.id || line?.gtfs_route_id || ''}`
   return cached(lineKey, API_TTL.lineDetail, async () => {
@@ -1332,7 +1394,7 @@ export async function lineDetail(line) {
     }
 
     const directions = []
-    for (const [, group] of groups) {
+    for (const [groupKey, group] of groups) {
       let best = null
       let bestStops = []
       for (const trip of group.slice(0, 3)) {
@@ -1376,7 +1438,7 @@ export async function lineDetail(line) {
         bestStops[bestStops.length - 1]?.name ||
         line.long_name ||
         `Direzione ${directions.length + 1}`
-      directions.push({ headsign, stops: bestStops, shape })
+      directions.push({ key: groupKey, headsign, stops: bestStops, shape })
     }
 
     if (directions.length) {

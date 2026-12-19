@@ -5,6 +5,7 @@
 import L from 'leaflet'
 import { CITIES, continenteApi as api } from './continente-api.js'
 import { getPosition, explainGeoError } from './geo.js'
+import { mountTimetable, romeToday } from './timetable.js'
 
 const $id = (id) => document.getElementById(id)
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false
@@ -1113,6 +1114,21 @@ export function initContinente({ announce } = {}) {
     la.replaceChildren()
     ;(data.alerts || []).slice(0, 3).forEach((a) => la.append(alertBox(a)))
     const dir = data.directions.find((d) => d.direction === st.lineDir) || data.directions[0]
+    // orario della linea: si rimonta solo cambiando linea o direzione (non all'aggiornamento live)
+    const ttKey = `${r.id}:${dir?.direction}`
+    const ttBox = $id('ctLineTimetable')
+    if (dir && st.ttKey !== ttKey) {
+      st.ttKey = ttKey
+      ttBox.hidden = false
+      const now = romeToday()
+      mountTimetable(ttBox, {
+        stops: dir.stops.slice(0, -1).map((x) => ({ id: x.id, name: x.name, code: x.code })),
+        todayStr: now.date,
+        nowSecs: now.secs,
+        maxDays: 28,
+        load: async (stopId, date) => (await api.timetable(st.city, r.id, dir.direction, stopId, date)).departures,
+      })
+    }
     const color = r.color || ({ tram: '#d96d0e', metro: '#b11c2e' }[r.mode] || '#1c4f9c')
     const list = $id('ctLineStops')
     list.style.setProperty('--line-color', color)

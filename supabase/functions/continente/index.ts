@@ -15,6 +15,7 @@
 //   trip&id=<trip_id>[&date=YYYYMMDD]      fermate della corsa e posizione mezzo
 //   lines[&q=<testo>]                      linee
 //   line&id=<route_id>                     percorso per direzione + mezzi live
+//   timetable&id=<route_id>&dir=0&stop=<stop_id>[&date=YYYYMMDD] orario della linea
 //   vehicles&bbox=...                      mezzi live nel riquadro
 //   alerts                                 avvisi del gestore
 //   plan&from=lat,lon&to=lat,lon[&time=epoch] soluzioni di viaggio da A a B
@@ -22,7 +23,7 @@
 // Deploy: npx supabase functions deploy continente --project-ref jayhcjuufgmtxrtpxwop
 
 import {
-  alertsFor, lineDetail, meta, nearbyStops, parseIndex, Realtime, searchLines, searchStops,
+  alertsFor, lineDetail, lineTimetable, meta, nearbyStops, parseIndex, Realtime, searchLines, searchStops,
   stopBoard, stopsInBbox, tripDetail, vehiclesInBbox,
 } from './core.ts'
 import type { CityIndex } from './core.ts'
@@ -153,6 +154,14 @@ Deno.serve(async (req) => {
         await rt.refresh(['trip_updates', 'vehicle_positions', 'alerts'])
         const l = lineDetail(ix, rt, q.get('id') ?? '', now)
         return l ? json(l) : json({ error: 'linea non trovata' }, 404)
+      }
+      case 'timetable': {
+        const date = q.get('date')
+        if (date && !/^\d{8}$/.test(date)) return json({ error: 'data non valida (AAAAMMGG)' }, 400)
+        const t = lineTimetable(ix, q.get('id') ?? '', Number(q.get('dir')) || 0, q.get('stop'), date, now)
+        if (!t) return json({ error: 'linea o fermata non trovata' }, 404)
+        if ('error' in t) return json(t, 400)
+        return json(t, 200, 300)
       }
       case 'vehicles': {
         const b = bboxParam(q.get('bbox'))

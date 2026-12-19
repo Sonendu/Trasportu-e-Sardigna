@@ -750,6 +750,56 @@ export function lineDetail(ix: CityIndex, rt: Realtime | null, routeKey: string,
   }
 }
 
+// Orario programmato di una linea: partenze di una direzione da una fermata in
+// un giorno (date 'YYYYMMDD', entro la validità dell'indice). secs = secondi
+// dalla mezzanotte del giorno di servizio (oltre 24 h per le corse notturne).
+export function lineTimetable(ix: CityIndex, routeKey: string, dir: number, stopKey: string | null, date: string | null, now: number) {
+  const r = ix.routeIdMap.get(routeKey)
+  if (r == null) return null
+  const s = stopKey ? ix.stopIdMap.get(stopKey) : undefined
+  if (stopKey && s == null) return null
+  let day = dayInfo(ix, todayIdx(ix, now))
+  if (date) {
+    let found = false
+    for (let k = 0; k < Math.min(ix.h.days, 32); k++) {
+      const d = dayInfo(ix, k)
+      if (d.date === date) { day = d; found = true; break }
+    }
+    if (!found) return { error: 'giorno fuori dall’orario disponibile' }
+  }
+  const S = ix.strings
+  const out: Array<{ secs: number; headsign: string; trip_id: string }> = []
+  const seen = new Set<number>()
+  for (let p = 0; p < ix.spRoute.length; p++) {
+    if (ix.spRoute[p] !== r || ix.spDir[p] !== dir) continue
+    const soff = ix.spSoff[p], n = ix.spScount[p]
+    let pos = -1
+    if (s == null) pos = 0
+    else for (let k = 0; k < n - 1; k++) if (ix.spStop[soff + k] === s) { pos = k; break }
+    if (pos < 0) continue
+    const head = headsignOf(ix, p)
+    for (let pr = ix.spPoff[p]; pr < ix.spPoff[p] + ix.spPcount[p]; pr++) {
+      const off = ix.prTime[ix.prToff[pr] + pos]
+      for (let t = ix.prTripoff[pr]; t < ix.prTripoff[pr] + ix.prTripcount[pr]; t++) {
+        if (seen.has(t) || !active(ix, t, day.idx)) continue
+        seen.add(t)
+        out.push({ secs: ix.tripStart[t] + off, headsign: head, trip_id: S[ix.tripIdStr[t]] })
+      }
+    }
+  }
+  out.sort((a, b) => a.secs - b.secs)
+  const first = dayInfo(ix, 0), last = dayInfo(ix, Math.min(ix.h.days, 32) - 1)
+  return {
+    route: routeJson(ix, r),
+    direction: dir,
+    stop: s != null ? stopJson(ix, s, false) : null,
+    date: day.date,
+    valid_from: first.date,
+    valid_until: last.date,
+    departures: out,
+  }
+}
+
 export function vehiclesInBbox(ix: CityIndex, rt: Realtime, bbox: number[], now: number, limit = 600) {
   const [minLon, minLat, maxLon, maxLat] = bbox
   const out = []

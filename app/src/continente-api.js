@@ -48,6 +48,7 @@ export const continenteApi = {
   trip: (city, id, date) => call(city, 'trip', { id, date }),
   lines: (city, q = '') => call(city, 'lines', { q }).then((r) => r.lines || []),
   line: (city, id) => call(city, 'line', { id }),
+  timetable: (city, id, dir, stop, date) => call(city, 'timetable', { id, dir, stop, date: date.replaceAll('-', '') }),
   vehiclesInBounds: (city, bounds) => call(city, 'vehicles', { bbox: bboxOf(bounds) }),
   alerts: (city) => call(city, 'alerts'),
   plan: (city, from, to, time) => call(city, 'plan', { from: `${from.lat.toFixed(4)},${from.lon.toFixed(4)}`, to: `${to.lat.toFixed(4)},${to.lon.toFixed(4)}`, time }),

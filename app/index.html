@@ -787,7 +787,29 @@
     @media(max-width:1240px){.nav-continente .nav-long{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.nav-continente .nav-short{display:inline}}
     @media(max-width:880px){.ct-line-layout{grid-template-columns:1fr}.ct-line-map-card{position:static}.ct-board{position:static}}
     @media(max-width:700px){.ct-tabs{width:100%}.ct-tab{flex:1 1 auto;padding:8px 10px}.ct-city{min-width:0;width:100%}.ct-row{grid-template-columns:auto minmax(0,1fr)}.ct-times{grid-column:1/-1;justify-content:flex-start}}
-  </style>
+  
+    /* Orario della linea (Sardegna e Continente) */
+    .tt-box{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+    .tt-head{display:grid;gap:10px}
+    .tt-title{margin:0;font-size:calc(1rem * var(--text-scale))}
+    .tt-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+    .tt-field{display:grid;gap:4px;flex:1 1 240px;min-width:0;font-size:calc(.72rem * var(--text-scale));font-weight:750;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+    .tt-field select{min-height:44px;width:100%;border:1px solid var(--line-strong);border-radius:12px;padding:0 10px;background:var(--surface);color:var(--ink);font:inherit;font-size:calc(.92rem * var(--text-scale));text-transform:none;letter-spacing:0;font-weight:600}
+    .tt-days{display:flex;gap:6px;flex-wrap:wrap}
+    .tt-days button,.tt-days input{min-height:44px;border:1px solid var(--line-strong);border-radius:12px;padding:0 12px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700}
+    .tt-days button[aria-pressed="true"]{background:var(--green-900);border-color:var(--green-900);color:#fff}
+    .tt-meta{margin:10px 0 6px;color:var(--muted);font-size:calc(.82rem * var(--text-scale))}
+    .tt-grid{max-height:340px;overflow:auto;border-top:1px solid var(--line)}
+    .tt-row{display:grid;grid-template-columns:52px 1fr;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line);align-items:baseline}
+    .tt-h{font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
+    .tt-h small{margin-left:2px;font-size:.7em;color:var(--muted)}
+    .tt-m{display:flex;flex-wrap:wrap;gap:4px 12px}
+    .tt-min{font-variant-numeric:tabular-nums;font-weight:700;color:var(--time-sched, #5b6670);padding:1px 4px;border-radius:6px}
+    .tt-min sup{font-size:.65em;margin-left:1px;color:var(--muted)}
+    .tt-min.past{opacity:.45;font-weight:500}
+    .tt-min.next{outline:2px solid var(--green-800);color:var(--ink)}
+    .tt-legend{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:calc(.78rem * var(--text-scale))}
+</style>
 </head>
 <body>
   <a class="skip-link" href="#contenuto">Vai al contenuto principale</a>
@@ -1097,6 +1119,7 @@
             <button id="favoriteLine" class="btn btn-secondary" type="button">Salva linea</button>
           </div>
           <div class="direction-tabs" id="directionTabs" role="group" aria-label="Direzione della linea"></div>
+          <section id="lineTimetable" class="tt-box" aria-label="Orari di partenza della linea" hidden></section>
           <div id="lineStops" class="line-stops"></div>
           <div id="lineMapWrap" class="panel map-card" style="margin-top:14px">
             <div class="map-head">
@@ -1332,6 +1355,7 @@
             </div>
             <div class="ct-seg ct-dir" id="ctLineDirs" role="group" aria-label="Direzione"></div>
             <div id="ctLineAlerts"></div>
+            <section id="ctLineTimetable" class="tt-box" aria-label="Orari di partenza della linea" hidden></section>
             <div class="ct-line-layout">
               <ol class="ct-line-stops" id="ctLineStops"></ol>
               <section class="map-card ct-line-map-card" aria-label="Mappa della linea">

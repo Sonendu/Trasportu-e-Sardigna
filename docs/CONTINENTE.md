@@ -51,6 +51,7 @@ npx supabase functions deploy continente --project-ref jayhcjuufgmtxrtpxwop
 - Si parte dall'orario programmato; per le corse seguite dal gestore il
   calcolo usa già i ritardi/anticipi live (una coincidenza persa per un anticipo non
   viene proposta). Le tratte con previsione live sono in verde.
+- Orario della linea (Sardegna e Roma): componente `app/src/timetable.js` (fermata, giorno, partenze per ora, lettere per le corse con altra destinazione). Roma: `op=timetable&id=&dir=&stop=&date=AAAAMMGG` (`lineTimetable` in `core.ts`). Sardegna: `lineTimetable` in `api.js` (trips + stop_times via REST a blocchi di 12 corse, nessuna migrazione).
 - Numeri civici (Sardegna e Roma): `splitHouseNumber` in `api.js`; se OpenStreetMap non ha il civico si usa la via e la voce dice «civico non in mappa, punto sulla via».
 - Indirizzi nella scheda Viaggio: `geocodeInCity` in `app/src/api.js` (Nominatim, stessa
   coda da 1 richiesta/s di `geocodePlaces`, riquadro della città); le fermate si cercano

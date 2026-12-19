@@ -551,7 +551,17 @@ export function initContinente({ announce } = {}) {
     root.querySelectorAll('[data-ct-sort]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ctSort === st.sort)))
     const ab = $id('ctBoardAlerts')
     ab.replaceChildren()
-    ;(data.alerts || []).slice(0, 4).forEach((a) => ab.append(alertBox(a)))
+    const alerts = data.alerts || []
+    if (alerts.length) {
+      // avvisi compattati in una riga: le attese restano in cima anche sul telefono
+      const det = el('details', 'ct-alerts-fold')
+      const sum = el('summary')
+      const lines = [...new Set(alerts.flatMap((a) => (a.routes || []).map((r) => r.short)))].slice(0, 8)
+      sum.append(el('span', 'ct-alerts-icon', '!'), el('span', '', `${alerts.length} ${alerts.length === 1 ? 'avviso' : 'avvisi'} del gestore${lines.length ? ` · linee ${lines.join(', ')}` : ''}`))
+      det.append(sum)
+      alerts.forEach((a) => det.append(alertBox(a)))
+      ab.append(det)
+    }
 
     if (!deps.length) {
       box.append(el('div', 'empty-state', 'Nessun passaggio previsto nelle prossime 2 ore per questa fermata.'))

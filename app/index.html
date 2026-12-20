@@ -1004,6 +1004,24 @@
     .dir-arrow{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.35);transform:rotate(var(--a))}
     .dir-arrow svg{width:13px;height:13px;fill:#fff;stroke:#fff;stroke-width:1.5;stroke-linejoin:round}
     .dir-end-tip{font-weight:700;font-size:11px;padding:2px 6px}
+
+    /* ---------- Lingue (20/12) ---------- */
+    .lang-button{width:auto;min-width:44px;padding:0 10px;gap:4px;display:inline-flex;align-items:center}
+    .lang-button svg{width:18px;height:18px}
+    .lang-short{font-size:11px;font-weight:800;letter-spacing:.02em}
+    .lang-dialog{width:min(100% - 24px,380px)}
+    .lang-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:16px 18px 8px}
+    .lang-option{min-height:48px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;font-weight:650;cursor:pointer}
+    .lang-option[aria-pressed="true"]{background:var(--green-800);border-color:var(--green-800);color:#fff}
+    .lang-note{margin:0;padding:4px 18px 18px;color:var(--muted);font-size:calc(.76rem * var(--text-scale))}
+    .lang-select{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;padding:0 8px}
+    .footer-lang{display:inline-flex;align-items:center;gap:6px}
+    .footer-lang svg{width:16px;height:16px}
+    .footer-lang select{border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit;min-height:32px}
+    @media(max-width:420px){.lang-button .lang-short{display:none}.lang-button{padding:0}}
+    .profile-lang{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:var(--radius-md,16px);background:var(--surface);padding:10px 14px;margin:0 0 16px}
+    .profile-lang label{display:flex;align-items:center;gap:8px;font-weight:700}
+    .profile-lang svg{width:20px;height:20px;color:var(--green-800)}
 </style>
 </head>
 <body>
@@ -1032,6 +1050,7 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" class="icon-button lang-button" data-lang-button aria-label="Lingua · Language" title="Lingua · Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z"/></svg><span class="lang-short" data-lang-short translate="no">IT</span></button>
         <button type="button" class="icon-button header-alerts" data-view="alerts" aria-label="Avvisi" title="Avvisi">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.01"/></svg>
         </button>
@@ -1611,6 +1630,7 @@
     <section class="view page-view" id="screen-saved" data-screen="saved" aria-labelledby="savedHeading" hidden>
       <div class="wrap">
         <div class="page-title"><p class="eyebrow">Il tuo spazio personale</p><h1 id="savedHeading">I tuoi salvati.</h1><p>Ritrova rapidamente viaggi, fermate e linee che consulti più spesso.</p></div>
+        <div class="profile-lang"><label for="profileLang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z"/></svg><span>Lingua · Language</span></label><select id="profileLang" data-lang-picker class="lang-select"></select></div>
 
         <div id="savedCta" class="saved-cta">
           <div><h2>Un account, tutti i tuoi viaggi.</h2><p>Accedi o registrati per sincronizzare i preferiti sui tuoi dispositivi.</p></div>
@@ -1646,6 +1666,7 @@
           <h2>Preferenze di accessibilità</h2>
           <p>Le modifiche si applicano subito all'interfaccia.</p>
           <div class="accessibility-tools">
+            <div class="setting-card"><label for="langSelect">Lingua · Language<select id="langSelect" data-lang-picker class="lang-select"></select></label></div>
             <div class="setting-card"><label for="largeText">Testo più grande<input id="largeText" type="checkbox"></label></div>
             <div class="setting-card"><label for="highContrast">Contrasto elevato<input id="highContrast" type="checkbox"></label></div>
             <div class="setting-card"><label for="reduceMotion">Riduci animazioni<input id="reduceMotion" type="checkbox"></label></div>
@@ -1698,6 +1719,14 @@
     <div id="appStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
   </main>
 
+  <dialog id="langDialog" class="lang-dialog" aria-labelledby="langDialogTitle">
+    <div class="modal-card">
+      <div class="modal-head"><div><h2 id="langDialogTitle" translate="no">Lingua · Language</h2></div>
+        <button class="modal-close" type="button" data-close aria-label="Chiudi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="lang-list"></div>
+      <p class="lang-note">Nomi di fermate, linee e avvisi restano come li pubblicano i gestori.</p>
+    </div>
+  </dialog>
   <footer class="footer">
     <div class="wrap footer-inner">
       <span>© <span id="year"></span> Trasportu e Sardigna. Orari e percorsi dipendono dalla copertura e dall'aggiornamento dei feed degli operatori; il tempo reale è indicato solo con una previsione valida. Cartografia © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</span>
@@ -1708,6 +1737,7 @@
         <a href="/documenti-legali/pagine/accessibilita">Accessibilità</a>
         <a href="/documenti-legali/pagine/cookie-e-tecnologie">Cookie</a>
         <a href="#impostazioni" data-view-link="settings">Impostazioni</a>
+        <label class="footer-lang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z"/></svg><span class="sr-only">Lingua · Language</span><select data-lang-picker aria-label="Lingua · Language"></select></label>
         <a href="#continente" data-view-link="continente">Viaggia in continente</a>
         <a href="#salvati" data-view-link="saved">Account e preferiti</a>
         <a href="https://www.sardegnamobilita.it/" target="_blank" rel="noopener">Sardegna Mobilità</a>

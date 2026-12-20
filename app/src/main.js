@@ -10,6 +10,7 @@ import { getPosition, explainGeoError } from './geo.js'
 import { mountTimetable, romeToday } from './timetable.js'
 import { attachFavColor } from './favcolors.js'
 import { askLineView, mountModeSwitch, addDirectionArrows } from './linemenu.js'
+import { initialLang, setLang, mountLangPickers } from './i18n.js'
 import 'leaflet/dist/leaflet.css'
 import {
   suggestStops as apiSuggestStops,
@@ -41,6 +42,9 @@ import {
   lineFromTrip as apiLineFromTrip,
 } from './api.js'
 import { initContinente } from './continente.js'
+
+// lingua: subito, prima del resto (traduce anche ciò che il codice crea dopo)
+try { mountLangPickers(); const l0 = initialLang(); if (l0 !== 'it') setLang(l0, { save: false }) } catch (e) { console.error(e) }
 
   (()=>{
     'use strict';

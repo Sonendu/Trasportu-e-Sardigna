@@ -248,6 +248,7 @@ def elements_from_pbf(path, area):
     from shapely import wkb
     from shapely.strtree import STRtree
     from shapely.geometry import Point
+    from shapely.validation import make_valid
 
     wkbf = osmium.geom.WKBFactory()
     minx, miny, maxx, maxy = BBOX[area]
@@ -293,25 +294,36 @@ def elements_from_pbf(path, area):
             if a.tags.get("boundary") == "administrative" and a.tags.get("admin_level") == "8" and not a.from_way():
                 try:
                     geom = wkb.loads(wkbf.create_multipolygon(a), hex=True)
-                except Exception:
+                except Exception as exc:
+                    log(f"  confine non costruito: {a.tags.get('name')} ({exc})")
                     return
+                if not geom.is_valid:
+                    geom = make_valid(geom)
                 comuni.append((a.tags.get("name:it") or a.tags.get("name") or "", geom))
 
     H().apply_file(str(path), locations=True, idx="flex_mem")
     log(f"pbf: {len(comuni)} comuni, {len(feats)} elementi con nome")
     tree = STRtree([g for _, g in comuni])
     by_town = {}
+    lost = 0
     for kind, lat, lon, tags in feats:
         if not (minx <= lon <= maxx and miny <= lat <= maxy):
             continue
         hits = tree.query(Point(lon, lat), predicate="within")
         if len(hits) == 0:
-            continue
+            # sul bordo o in un buco della geometria: il comune più vicino entro ~1 km
+            near = tree.query_nearest(Point(lon, lat), max_distance=0.01)
+            if len(near) == 0:
+                lost += 1
+                continue
+            hits = near
         name = comuni[int(hits[0])][0]
         el = {"type": "way" if kind == "way" else "node", "lat": lat, "lon": lon, "tags": tags}
         if kind == "way":
             el = {"type": "way", "center": {"lat": lat, "lon": lon}, "tags": tags}
         by_town.setdefault(name, []).append(el)
+    top = sorted(((len(v), k) for k, v in by_town.items()), reverse=True)[:8]
+    log(f"pbf: senza comune {lost} · più elementi: " + ", ".join(f"{k} {n}" for n, k in top))
     elements = []
     for name, els in by_town.items():
         elements.append({"type": "relation", "tags": {"boundary": "administrative", "name": name}})

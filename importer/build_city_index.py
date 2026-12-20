@@ -289,7 +289,10 @@ def build(city, zip_path, today=None, extras=()):
             except ValueError:
                 direction = 0
             n_trips += 1
-            trips[r["trip_id"]] = [route, direction, r.get("trip_headsign", "") or "", svc, r["trip_id"]]
+            head = r.get("trip_headsign", "") or ""
+            if city.get("clean_names") and not extra:
+                head = clean_stop_name(head)
+            trips[r["trip_id"]] = [route, direction, head, svc, r["trip_id"]]
         log(f"{pfx or 'principale:'} corse nella finestra: {n_trips}")
 
         rows = open_csv(zf, "frequencies.txt", required=False)

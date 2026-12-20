@@ -47,7 +47,7 @@ jobs:
         run: |
           mkdir -p work
           curl -fsSL -o work/isole.osm.pbf https://download.geofabrik.de/europe/italy/isole-latest.osm.pbf
-          osmium extract -s smart -b 8.05,38.80,9.90,41.35 work/isole.osm.pbf -o work/sardegna.osm.pbf --overwrite
+          osmium extract -s smart -S types=multipolygon,boundary -b 8.05,38.80,9.90,41.35 work/isole.osm.pbf -o work/sardegna.osm.pbf --overwrite
           osmium tags-filter work/sardegna.osm.pbf w/highway nwr/place nwr/amenity nwr/tourism nwr/leisure nwr/natural nwr/aeroway nwr/railway nwr/shop nwr/historic nwr/building=cathedral,church,basilica r/boundary=administrative -o work/sardegna-f.osm.pbf --overwrite
           rm -f work/isole.osm.pbf
           python importer/build_places_index.py --area sardegna --pbf work/sardegna-f.osm.pbf --min-items 20000
@@ -55,7 +55,7 @@ jobs:
       - name: Roma
         run: |
           curl -fsSL -o work/centro.osm.pbf https://download.geofabrik.de/europe/italy/centro-latest.osm.pbf
-          osmium extract -s smart -b 12.20,41.70,12.85,42.12 work/centro.osm.pbf -o work/roma.osm.pbf --overwrite
+          osmium extract -s smart -S types=multipolygon,boundary -b 12.20,41.70,12.85,42.12 work/centro.osm.pbf -o work/roma.osm.pbf --overwrite
           osmium tags-filter work/roma.osm.pbf w/highway nwr/place nwr/amenity nwr/tourism nwr/leisure nwr/natural nwr/aeroway nwr/railway nwr/shop nwr/historic nwr/building=cathedral,church,basilica r/boundary=administrative -o work/roma-f.osm.pbf --overwrite
           rm -f work/centro.osm.pbf
           python importer/build_places_index.py --area roma --pbf work/roma-f.osm.pbf --min-items 10000

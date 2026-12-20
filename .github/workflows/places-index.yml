@@ -90,7 +90,9 @@ jobs:
             exit 0
           fi
           git commit -m "Elenchi vie e luoghi aggiornati da OpenStreetMap"
-          git push
+          # il ramo può essere andato avanti durante l'elaborazione (~30 min)
+          git pull --rebase --no-edit origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
           if [ "$GITHUB_REF" = "refs/heads/main" ]; then
             # una push fatta con GITHUB_TOKEN non avvia altri workflow: si avvia a mano
             gh workflow run deploy-site --ref main

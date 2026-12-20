@@ -1,6 +1,6 @@
 name: places-index
 
-# Elenco di vie, località e luoghi (OpenStreetMap, via Overpass) per i
+# Elenco di vie, località e luoghi (OpenStreetMap, estratti Geofabrik) per i
 # suggerimenti tolleranti agli errori dei campi Partenza/Destinazione.
 # Produce app/public/geo/<area>.json. Da main (a mano o ogni mese) li salva nel
 # repository e ripubblica il sito; sugli altri rami li lascia solo come artefatto.
@@ -36,14 +36,29 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Sardegna
-        run: python importer/build_places_index.py --area sardegna --min-items 20000
+      - name: Strumenti OpenStreetMap
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool >/dev/null
+          pip install -q osmium shapely
 
-      - name: Pausa (cortesia verso Overpass)
-        run: sleep 90
+      # Estratti regionali Geofabrik (aggiornati ogni giorno): più affidabili di
+      # migliaia di richieste Overpass, elaborati qui in pochi minuti.
+      - name: Sardegna
+        run: |
+          mkdir -p work
+          curl -fsSL -o work/isole.osm.pbf https://download.geofabrik.de/europe/italy/isole-latest.osm.pbf
+          osmium extract -s smart -b 8.05,38.80,9.90,41.35 work/isole.osm.pbf -o work/sardegna.osm.pbf --overwrite
+          osmium tags-filter work/sardegna.osm.pbf w/highway nwr/place nwr/amenity nwr/tourism nwr/leisure nwr/natural nwr/aeroway nwr/railway nwr/shop nwr/historic nwr/building=cathedral,church,basilica r/boundary=administrative -o work/sardegna-f.osm.pbf --overwrite
+          rm -f work/isole.osm.pbf
+          python importer/build_places_index.py --area sardegna --pbf work/sardegna-f.osm.pbf --min-items 20000
 
       - name: Roma
-        run: python importer/build_places_index.py --area roma --min-items 10000
+        run: |
+          curl -fsSL -o work/centro.osm.pbf https://download.geofabrik.de/europe/italy/centro-latest.osm.pbf
+          osmium extract -s smart -b 12.20,41.70,12.85,42.12 work/centro.osm.pbf -o work/roma.osm.pbf --overwrite
+          osmium tags-filter work/roma.osm.pbf w/highway nwr/place nwr/amenity nwr/tourism nwr/leisure nwr/natural nwr/aeroway nwr/railway nwr/shop nwr/historic nwr/building=cathedral,church,basilica r/boundary=administrative -o work/roma-f.osm.pbf --overwrite
+          rm -f work/centro.osm.pbf
+          python importer/build_places_index.py --area roma --pbf work/roma-f.osm.pbf --min-items 10000
 
       - name: Artefatto
         uses: actions/upload-artifact@v4

@@ -9,7 +9,9 @@ Dati: OpenStreetMap (© contributori di OpenStreetMap, licenza ODbL) tramite
 l'API Overpass, una query per area che scorre i comuni uno per uno (così ogni
 via porta il nome del suo comune senza scaricare i confini).
 
-Uso:
+Uso (workflow places-index: estratto Geofabrik ritagliato e filtrato con osmium):
+  python importer/build_places_index.py --area sardegna --pbf sardegna.osm.pbf
+Uso con Overpass (lento su una regione intera, una richiesta per comune):
   python importer/build_places_index.py --area sardegna [--out app/public/geo/sardegna.json]
   python importer/build_places_index.py --area roma --from-json risposta_overpass.json   (test)
 
@@ -234,15 +236,101 @@ def build(area, elements):
     }
 
 
+# --- alternativa a Overpass: estratto Geofabrik (.osm.pbf) elaborato in locale ---
+# Richiede pyosmium e shapely (pip install osmium shapely). Ritaglio dell'area:
+#   osmium extract -b <bbox> regione.osm.pbf -o area.osm.pbf
+BBOX = {"sardegna": (8.05, 38.80, 9.90, 41.35), "roma": (12.20, 41.70, 12.85, 42.12)}
+POI_KEYS = ("amenity", "tourism", "leisure", "natural", "aeroway", "railway", "shop", "historic", "building")
+
+
+def elements_from_pbf(path, area):
+    import osmium
+    from shapely import wkb
+    from shapely.strtree import STRtree
+    from shapely.geometry import Point
+
+    wkbf = osmium.geom.WKBFactory()
+    minx, miny, maxx, maxy = BBOX[area]
+    comuni, feats = [], []
+    cat_pairs = {(k, v) for k, v, _ in CATS}
+    excluded = {"motorway", "motorway_link", "trunk_link", "primary_link", "secondary_link", "proposed", "construction",
+                "platform", "elevator", "corridor", "bus_stop", "raceway", "abandoned"}
+
+    def tagdict(o):
+        return {t.k: t.v for t in o.tags}
+
+    def wanted_poi(tags):
+        if tags.get("place") in TOWN_PLACES | SUB_PLACES | {"square"}:
+            return True
+        return any((k, tags.get(k)) in cat_pairs for k in POI_KEYS)
+
+    class H(osmium.SimpleHandler):
+        def node(self, n):
+            if "name" not in n.tags:
+                return
+            tags = tagdict(n)
+            if wanted_poi(tags):
+                feats.append(("node", n.location.lat, n.location.lon, tags))
+
+        def way(self, w):
+            if "name" not in w.tags:
+                return
+            tags = tagdict(w)
+            is_street = "highway" in tags and tags["highway"] not in excluded
+            if not is_street and not wanted_poi(tags):
+                return
+            try:
+                pts = [(nd.location.lat, nd.location.lon) for nd in w.nodes if nd.location.valid()]
+            except osmium.InvalidLocationError:
+                return
+            if not pts:
+                return
+            lat = pts[len(pts) // 2][0] if is_street else sum(p[0] for p in pts) / len(pts)
+            lon = pts[len(pts) // 2][1] if is_street else sum(p[1] for p in pts) / len(pts)
+            feats.append(("way" if is_street else "poi", lat, lon, tags))
+
+        def area(self, a):
+            if a.tags.get("boundary") == "administrative" and a.tags.get("admin_level") == "8" and not a.from_way():
+                try:
+                    geom = wkb.loads(wkbf.create_multipolygon(a), hex=True)
+                except Exception:
+                    return
+                comuni.append((a.tags.get("name:it") or a.tags.get("name") or "", geom))
+
+    H().apply_file(str(path), locations=True, idx="flex_mem")
+    log(f"pbf: {len(comuni)} comuni, {len(feats)} elementi con nome")
+    tree = STRtree([g for _, g in comuni])
+    by_town = {}
+    for kind, lat, lon, tags in feats:
+        if not (minx <= lon <= maxx and miny <= lat <= maxy):
+            continue
+        hits = tree.query(Point(lon, lat), predicate="within")
+        if len(hits) == 0:
+            continue
+        name = comuni[int(hits[0])][0]
+        el = {"type": "way" if kind == "way" else "node", "lat": lat, "lon": lon, "tags": tags}
+        if kind == "way":
+            el = {"type": "way", "center": {"lat": lat, "lon": lon}, "tags": tags}
+        by_town.setdefault(name, []).append(el)
+    elements = []
+    for name, els in by_town.items():
+        elements.append({"type": "relation", "tags": {"boundary": "administrative", "name": name}})
+        elements.extend(els)
+    return elements
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--area", required=True, choices=sorted(AREAS))
     ap.add_argument("--out", help="file di uscita (default app/public/geo/<area>.json)")
     ap.add_argument("--from-json", help="risposta Overpass già scaricata (test)")
+    ap.add_argument("--pbf", help="estratto OpenStreetMap .osm.pbf già ritagliato sull'area (al posto di Overpass)")
     ap.add_argument("--min-items", type=int, default=0, help="errore se gli elementi sono meno di così")
     args = ap.parse_args()
     if args.from_json:
         elements = json.loads(Path(args.from_json).read_text(encoding="utf-8")).get("elements", [])
+    elif args.pbf:
+        elements = elements_from_pbf(args.pbf, args.area)
     else:
         elements = fetch_area(args.area)
     out_data = build(args.area, elements)

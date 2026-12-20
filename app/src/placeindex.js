@@ -17,6 +17,8 @@ const GENERIC = new Set(['via', 'viale', 'vle', 'piazza', 'pza', 'piazzale', 'co
 // abbreviazioni frequenti → forma intera
 const ABBREV = { 'v': 'via', 'vle': 'viale', 'pza': 'piazza', 'pzza': 'piazza', 'p': 'piazza', 'cso': 'corso', 'c': 'corso', 'lgo': 'largo', 's': 'san', 'ss': 'santissimo', 'sta': 'santa', 'sto': 'santo', 'loc': 'localita', 'fraz': 'frazione', 'osp': 'ospedale', 'staz': 'stazione', 'aerop': 'aeroporto' }
 const KIND_LABEL = ['Città', 'Località', 'Via', 'Luogo']
+// parole troppo comuni nei nomi dei comuni per indicarne uno («san», «monte»…)
+const WEAK_TOWN = new Set(['san', 'santa', 'santo', 'sant', 'santissimo', 'monte', 'porto', 'villa', 'nuova', 'nuovo', 'marina', 'torre', 'terra', 'castel', 'castello', 'isola', 'santu', 'sa', 'su', 'is', 'sas', 'de', 'di'])
 const STREET_WORDS = new Set(['via', 'viale', 'piazza', 'piazzale', 'corso', 'largo', 'vicolo', 'vico', 'strada', 'lungomare', 'traversa', 'salita'])
 
 export function normText(value) {
@@ -59,12 +61,15 @@ function editDistance(a, b, max) {
 }
 
 const maxErrors = (len) => (len >= 8 ? 2 : len >= 4 ? 1 : 0)
+// doppie tolte: «poeto» e «poetto», «viladosola» e «villadossola» coincidono
+const squash = (w) => w.replace(/(.)\1+/g, '$1')
 
 function buildIndex(data) {
   const items = data.items
   const towns = data.towns || []
   const cats = data.cats || []
   const vocab = new Map() // parola -> elenco di elementi
+  const catVocab = new Map() // parola del tipo di luogo («stazione») -> elementi
   const townVocab = new Map() // parola -> elenco di comuni
   const add = (map, tok, id) => {
     let list = map.get(tok)
@@ -73,12 +78,19 @@ function buildIndex(data) {
   }
   const itemTokens = new Array(items.length)
   for (let i = 0; i < items.length; i++) {
-    const [name, , , , , , alias] = items[i]
+    const [name, , , , , cat, alias] = items[i]
     const toks = tokens(alias ? `${name} ${alias.replace(/\|/g, ' ')}` : name)
     itemTokens[i] = toks
     for (const t of toks) add(vocab, t, i)
+    // il tipo di luogo si può cercare: «stazione sassari», «ospedale nuoro»
+    if (cat >= 0 && cats[cat]) for (const t of tokens(cats[cat])) if (!toks.includes(t)) add(catVocab, t, i)
   }
   towns.forEach((t, i) => { for (const tok of tokens(t)) add(townVocab, tok, i) })
+  // quante voci ha ogni comune: a parità di nome si preferiscono i centri più grandi
+  const townSize = new Array(towns.length).fill(0)
+  for (const it of items) if (it[2] >= 0) townSize[it[2]]++
+  const maxSize = Math.max(2, ...townSize)
+  const townWeight = townSize.map((n) => Math.log10(n + 1) / Math.log10(maxSize + 1))
   // parole raggruppate per lettera iniziale (e per seconda lettera, per gli errori sulla prima)
   const byFirst = new Map(), bySecond = new Map()
   for (const w of vocab.keys()) {
@@ -89,7 +101,8 @@ function buildIndex(data) {
       bySecond.get(w[1]).push(w)
     }
   }
-  return { data, items, towns, cats, vocab, townVocab, byFirst, bySecond, itemTokens }
+  const lodging = new Set(cats.map((c, i) => (/^(Hotel|Ostello|Campeggio|B&B|Affittacamere)$/i.test(c) ? i : -1)).filter((i) => i >= 0))
+  return { data, items, towns, cats, lodging, vocab, catVocab, townVocab, byFirst, bySecond, itemTokens, townWeight }
 }
 
 export function loadPlaceIndex(area) {
@@ -109,9 +122,11 @@ function matchWord(ix, q, isLast) {
   const put = (w, s) => { if ((out.get(w) || 0) < s) out.set(w, s) }
   if (ix.vocab.has(q)) put(q, 1)
   const errs = maxErrors(q.length)
+  const qs = squash(q)
   const scan = (list) => {
     for (const w of list) {
       if (isLast && q.length >= 2 && w.startsWith(q)) { put(w, w === q ? 1 : 0.92); continue }
+      if (q.length >= 4 && squash(w) === qs) { put(w, 0.92); continue }
       if (errs) {
         const d = editDistance(q, w, errs)
         if (d <= errs) { put(w, d === 1 ? 0.78 : 0.6); continue }
@@ -140,49 +155,85 @@ export async function searchPlaceIndex(area, term, { limit = 6, near = null } = 
   const significant = raw.filter((t) => !GENERIC.has(t))
   const words = significant.length ? significant : raw
   const lastWord = raw[raw.length - 1]
-  const scores = new Map() // elemento -> {sum, hits}
-  const townBonus = new Map()
-  const usedWords = []
-  for (const w of words) {
-    const isLast = w === lastWord
+  const scores = new Map() // elemento -> {sum, hit: insieme delle parole trovate nel nome}
+  // per ogni parola, i comuni il cui nome le somiglia («quartu» → Quartu Sant'Elena)
+  const townHits = words.map(() => new Map())
+  words.forEach((w, wi) => {
+    const isLast = wi === words.length - 1 && w === lastWord
     const weight = Math.min(1, 0.45 + w.length / 8)
     const matches = matchWord(ix, w, isLast)
-    // la parola può essere anche il nome del comune
-    for (const [tw, list] of ix.townVocab) {
-      const ok = tw === w || (isLast && w.length >= 3 && tw.startsWith(w)) || (maxErrors(w.length) && editDistance(w, tw, maxErrors(w.length)) <= maxErrors(w.length))
-      if (ok) for (const t of list) townBonus.set(t, Math.max(townBonus.get(t) || 0, weight))
+    // la parola può essere anche il nome del comune (solo se la ricerca ha più parole)
+    if (words.length > 1 && w.length >= 3 && !WEAK_TOWN.has(w)) {
+      const errs = maxErrors(w.length)
+      for (const [tw, list] of ix.townVocab) {
+        let q = 0
+        if (tw === w) q = 1
+        else if (isLast && w.length >= 3 && tw.startsWith(w)) q = 0.9
+        else if (w.length >= 4 && squash(tw) === squash(w)) q = 0.9
+        else if (errs && editDistance(w, tw, errs) <= errs) q = 0.75
+        if (q) for (const t of list) townHits[wi].set(t, Math.max(townHits[wi].get(t) || 0, q * weight))
+      }
     }
-    if (!matches.size) { usedWords.push({ w, matched: false }); continue }
-    usedWords.push({ w, matched: true })
     const best = new Map()
     for (const [vw, q] of matches) {
       for (const id of ix.vocab.get(vw)) if ((best.get(id) || 0) < q) best.set(id, q)
     }
     for (const [id, q] of best) {
-      const s = scores.get(id) || { sum: 0, hits: 0 }
+      const s = scores.get(id) || { sum: 0, hit: new Set(), cat: 0 }
       s.sum += q * weight
-      s.hits += 1
+      s.hit.add(wi)
       scores.set(id, s)
     }
-  }
-  // parole che corrispondono solo a un comune (es. «quartu»): non devono escludere le vie
-  const townOnly = usedWords.filter((u) => !u.matched).length
-  const needed = Math.max(1, words.length - townOnly - (words.length >= 3 ? 1 : 0))
+    // il tipo di luogo («stazione», «ospedale»): vale come parola trovata, ma da solo non basta
+    if (w.length >= 4) {
+      for (const [cw, list] of ix.catVocab) {
+        const q = cw === w ? 0.85 : (isLast && cw.startsWith(w)) ? 0.8 : (squash(cw) === squash(w) || editDistance(w, cw, 1) <= 1) ? 0.7 : 0
+        if (!q) continue
+        for (const id of list) {
+          const s = scores.get(id) || { sum: 0, hit: new Set(), cat: 0 }
+          if (s.hit.has(wi)) continue
+          s.sum += q * weight
+          s.hit.add(wi)
+          s.cat++
+          scores.set(id, s)
+        }
+      }
+    }
+  })
+  // gli elementi del comune nominato contano anche se il nome non contiene quella parola
+  const anyTown = townHits.some((m) => m.size)
+  const needed = Math.max(1, words.length - (words.length >= 3 ? 1 : 0))
   const genericTyped = raw.filter((t) => GENERIC.has(t))
+  const termNorm = raw.join(' ')
   const out = []
   for (const [id, s] of scores) {
-    if (s.hits < needed) continue
     const it = ix.items[id]
     const [name, kind, town] = it
-    let score = s.sum / words.length
-    const nameNorm = normText(name)
-    if (nameNorm.startsWith(normText(term))) score += 0.25
-    if (townBonus.has(town)) score += 0.35 * townBonus.get(town)
+    let viaTown = 0, townScore = 0
+    townHits.forEach((m, wi) => {
+      if (!m.has(town)) return
+      townScore = Math.max(townScore, m.get(town))
+      if (!s.hit.has(wi)) viaTown++
+    })
+    if (s.hit.size + viaTown < needed) continue
+    // senza nessuna parola del nome non è un risultato (solo il comune)
+    if (!s.hit.size) continue
+    // trovato solo per tipo e comune («stazione» + «sassari»), senza parole del nome
+    const onlyType = s.hit.size === s.cat
+    let score = s.sum / Math.max(1, words.length - viaTown)
+    const nameNorm = tokens(name).join(' ')
+    if (nameNorm.startsWith(termNorm)) score += 0.25
+    else if (termNorm.length >= 6 && nameNorm.includes(termNorm)) score += 0.1
+    if (townScore) score += 0.35 * townScore
     if (genericTyped.length && genericTyped.some((g) => ix.itemTokens[id][0] === g)) score += 0.08
     // «via …», «piazza …»: si cerca una strada, non una città o un luogo
     if (kind !== 2 && genericTyped.some((g) => STREET_WORDS.has(g))) score -= 0.3
     // comune scritto nella ricerca ma l'elemento è altrove
-    if (townBonus.size && !townBonus.has(town)) score -= 0.15
+    if (anyTown && !townScore) score -= 0.15
+    if (onlyType) score -= 0.35
+    // alberghi e simili: utili, ma raramente sono la meta che si cerca
+    if (kind === 3 && ix.lodging.has(it[5]) && !nameNorm.startsWith(termNorm)) score -= 0.12
+    score += 0.1 * (ix.townWeight[town] || 0)
     if (kind === 0) score += 0.12
     if (kind === 3) score += 0.02
     score -= Math.min(0.1, Math.max(0, ix.itemTokens[id].length - words.length - 1) * 0.02)

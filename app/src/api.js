@@ -589,7 +589,11 @@ async function localGeo(area, term, nominatimParams = {}) {
   const q = house ? `${house.street}${house.town ? ` ${house.town}` : ''}` : term
   let hits
   try {
-    hits = await searchPlaceIndex(area, q, { limit: 6 })
+    // in città (viewbox «lon sx, lat alto, lon dx, lat basso»): a parità, prima i risultati vicini al centro
+    const vb = String(nominatimParams.viewbox || '').split(',').map(Number)
+    const near = vb.length === 4 && vb.every(Number.isFinite) ? [(vb[1] + vb[3]) / 2, (vb[0] + vb[2]) / 2] : null
+    const preferTown = area !== 'sardegna' ? area[0].toUpperCase() + area.slice(1) : null
+    hits = await searchPlaceIndex(area, q, { limit: 6, near, preferTown })
   } catch {
     return null
   }

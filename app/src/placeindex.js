@@ -148,7 +148,13 @@ function matchWord(ix, q, isLast) {
  * { name, kind (0 città, 1 località, 2 via, 3 luogo), kindLabel, town, lat, lon, score }
  * near: [lat, lon] opzionale, per preferire i risultati vicini a parità di punteggio.
  */
-export async function searchPlaceIndex(area, term, { limit = 6, near = null } = {}) {
+function isSubsequence(words, toks) {
+  let j = 0
+  for (const t of toks) if (j < words.length && t === words[j]) j++
+  return j === words.length
+}
+
+export async function searchPlaceIndex(area, term, { limit = 6, near = null, preferTown = null } = {}) {
   const ix = await loadPlaceIndex(area)
   const raw = tokens(term)
   if (!raw.length || normText(term).length < 2) return []
@@ -223,6 +229,8 @@ export async function searchPlaceIndex(area, term, { limit = 6, near = null } = 
     let score = s.sum / Math.max(1, words.length - viaTown)
     const nameNorm = tokens(name).join(' ')
     if (nameNorm.startsWith(termNorm)) score += 0.25
+    // parole scritte tutte presenti e nello stesso ordine («via garibaldi» ~ «Via Giuseppe Garibaldi»)
+    else if (raw.length > 1 && isSubsequence(raw, nameNorm.split(' '))) score += 0.22
     else if (termNorm.length >= 6 && nameNorm.includes(termNorm)) score += 0.1
     if (townScore) score += 0.35 * townScore
     if (genericTyped.length && genericTyped.some((g) => ix.itemTokens[id][0] === g)) score += 0.08
@@ -234,6 +242,8 @@ export async function searchPlaceIndex(area, term, { limit = 6, near = null } = 
     // alberghi e simili: utili, ma raramente sono la meta che si cerca
     if (kind === 3 && ix.lodging.has(it[5]) && !nameNorm.startsWith(termNorm)) score -= 0.12
     score += 0.1 * (ix.townWeight[town] || 0)
+    // città scelta nella sezione Continente: a parità, prima il suo comune
+    if (preferTown && ix.towns[town] === preferTown) score += 0.08
     if (kind === 0) score += 0.12
     if (kind === 3) score += 0.02
     score -= Math.min(0.1, Math.max(0, ix.itemTokens[id].length - words.length - 1) * 0.02)

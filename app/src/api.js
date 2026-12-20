@@ -1437,14 +1437,25 @@ export async function stopById(id) {
   return dbStop({ ...row, operator_code: op.code, operator_name: op.name })
 }
 
+// Fermata CTM dal codice GTFS (fermate di una tappa CTM nel viaggio).
+export async function stopByGtfs(gtfsId, operatorCode = 'ctm') {
+  const sel = 'id,gtfs_stop_id,name,latitude,longitude,operators!inner(code,name)'
+  const rows = await restGet(`/stops?select=${sel}&gtfs_stop_id=eq.${encodeURIComponent(gtfsId)}&operators.code=eq.${operatorCode}&limit=1`)
+  const row = Array.isArray(rows) ? rows[0] : null
+  if (!row) throw new Error('Fermata non trovata.')
+  return dbStop({ ...row, operator_code: row.operators?.code, operator_name: row.operators?.name })
+}
+
 // Linea di una partenza del tabellone (per aprire percorso, fermate e orari).
 export async function lineFromTrip(dep) {
   const tid = dep?.trip_id
   const filter = tid && UUID_RE.test(String(tid))
     ? `id=eq.${tid}`
     : `gtfs_trip_id=eq.${encodeURIComponent(dep?.gtfs_trip_id || tid || '')}`
-  const rows = await restGet(`/trips?select=routes(id,gtfs_route_id,short_name,long_name,route_type,operator_id,operators(name))&${filter}&limit=1`)
-  const r = Array.isArray(rows) ? rows[0]?.routes : null
+  const rows = await restGet(`/trips?select=routes(id,gtfs_route_id,short_name,long_name,route_type,operator_id,operators(name))&${filter}&limit=8`)
+  const list = (Array.isArray(rows) ? rows : []).map((x) => x.routes).filter(Boolean)
+  // lo stesso gtfs_trip_id può esistere in più gestori: si preferisce la linea col numero giusto
+  const r = list.find((x) => dep?.line && (x.short_name === dep.line || x.long_name === dep.line)) || list[0]
   if (!r) throw new Error('Linea non trovata.')
   return {
     feed_id: 'db',

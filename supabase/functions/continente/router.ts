@@ -366,7 +366,7 @@ function rebuild(ix: CityIndex, rt: Realtime | null, r: any, res: { k: number; s
     const stops = []
     for (let q = bp; q <= ap; q++) {
       const st = ix.spStop[soff + q]
-      stops.push({ name: S[ix.stopName[st]], lat: Math.round(ix.stopLat[st] * 1e6) / 1e6, lon: Math.round(ix.stopLon[st] * 1e6) / 1e6, time: base + ix.prTime[toff + q] })
+      stops.push({ id: S[ix.stopId[st]], code: S[ix.stopCode[st]] || null, name: S[ix.stopName[st]], lat: Math.round(ix.stopLat[st] * 1e6) / 1e6, lon: Math.round(ix.stopLon[st] * 1e6) / 1e6, time: base + ix.prTime[toff + q] })
     }
     const dep = base + ix.prTime[toff + bp], arrT = base + ix.prTime[toff + ap]
     const liveDep = liveForTrip(ix, rt, tripId, p, pr, bp, dep, day, rtOk)

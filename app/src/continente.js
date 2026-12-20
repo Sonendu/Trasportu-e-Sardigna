@@ -1039,19 +1039,32 @@ export function initContinente({ announce, onTab } = {}) {
         ti.append(document.createTextNode(clock(d.when)))
         head.append(ti, el('span', 'leg-place', `${l.from.name}${l.from.code ? ` (${l.from.code})` : ''}`))
         const info = el('div', 'leg-info')
-        info.append(lineBadge(l.route), document.createTextNode(`→ ${l.headsign}`))
+        info.append(lineChip(l.route, l.from?.id ? { id: l.from.id, name: l.from.name } : null), document.createTextNode(`→ ${l.headsign}`))
         const occ = occupancyEl(l.occupancy)
         if (occ) info.append(occ)
         const info2 = el('div', 'leg-info')
         const at = el('span', `ct-time ${l.arrival_live ? 'is-live' : 'is-scheduled'}`, clock(a.when))
         info2.append(document.createTextNode(`${l.num_stops} ${l.num_stops === 1 ? 'fermata' : 'fermate'} · scendi a ${l.to.name} alle`), at)
         if (l.departure_live && Math.abs(l.delay_s || 0) >= 60) info2.append(document.createTextNode(`(${l.delay_s > 0 ? 'ritardo' : 'anticipo'} ${Math.round(Math.abs(l.delay_s) / 60)} min)`))
+        const lb = el('button', 'ct-leg-line', `Linea ${l.route.short}: percorso, fermate e orari`)
+        lb.type = 'button'
+        lb.addEventListener('click', () => chooseLine(l.route.id, l.route, l.from?.id ? { stopId: l.from.id, stopName: l.from.name } : null))
         const dd = el('details')
         dd.append(el('summary', '', 'Mostra le fermate'))
         const sl = el('ol')
-        l.stops.forEach((s) => sl.append(el('li', '', `${clock(s.time)} · ${s.name}`)))
+        l.stops.forEach((s) => {
+          const it2 = el('li')
+          if (s.id) {
+            const b = el('button', 'ct-leg-stop', `${clock(s.time)} · ${s.name}`)
+            b.type = 'button'
+            b.setAttribute('aria-label', `${s.name}: vedi le attese`)
+            b.addEventListener('click', () => selectStop({ id: s.id, name: s.name, code: s.code, lat: s.lat, lon: s.lon }))
+            it2.append(b)
+          } else it2.textContent = `${clock(s.time)} · ${s.name}`
+          sl.append(it2)
+        })
         dd.append(sl)
-        li.append(head, info, info2, dd)
+        li.append(head, info, info2, lb, dd)
       }
       ol.append(li)
     }

@@ -242,6 +242,13 @@ export function initContinente({ announce } = {}) {
       st.meta = await api.meta(st.city)
       rtStatusText(st.meta.realtime)
       const built = st.meta.built_at ? new Date(st.meta.built_at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' }) : ''
+      const extras = st.meta.extra_sources?.length ? st.meta.extra_sources : (cityCfg().extraSources || [])
+      for (const x of extras) {
+        // attribuzione richiesta dalla licenza (es. CC BY 4.0 per i treni Trenitalia)
+        const a = document.createElement('a')
+        a.href = x.page; a.target = '_blank'; a.rel = 'noopener'; a.textContent = x.attribution || x.name
+        $id('ctSource').append(' Treni: ', a, '. Per i treni non c\'è tempo reale: orari programmati.')
+      }
       $id('ctSource').insertAdjacentText('beforeend', ` Orario aggiornato il ${built}.`)
       loadAlertsCount()
     } catch (e) {
@@ -1101,7 +1108,7 @@ export function initContinente({ announce } = {}) {
     const grid = $id('ctLineGrid')
     grid.replaceChildren()
     const list = (st.lines || []).filter((l) => {
-      const m = ['bus', 'tram', 'metro'].includes(l.mode) ? l.mode : 'altro'
+      const m = ['bus', 'tram', 'metro', 'treno'].includes(l.mode) ? l.mode : 'altro'
       if (!modes.has(m)) return false
       if (!q) return true
       return l.short.toLowerCase().startsWith(q) || l.long.toLowerCase().includes(q) || (q.startsWith('metro') && l.mode === 'metro')
@@ -1113,6 +1120,8 @@ export function initContinente({ announce } = {}) {
       b.title = `${modeName(l.mode)} ${l.short}${l.long ? ` · ${l.long}` : ''}`
       b.setAttribute('aria-pressed', String(st.line?.route?.id === l.id))
       b.append(lineBadge(l))
+      // treni: tante relazioni con la stessa sigla (R, RV) → riga con la relazione scritta
+      if (l.mode === 'treno') { b.classList.add('ct-train'); b.append(el('span', '', l.long || '')) }
       b.addEventListener('click', () => openLine(l.id))
       grid.append(b)
     }

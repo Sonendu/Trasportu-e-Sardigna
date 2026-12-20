@@ -26,6 +26,7 @@ export type Header = {
   source_name: string
   source_page: string
   license_url: string
+  extra_sources?: { id: string; source_name: string; source_page: string; license_url: string; attribution: string }[]
   counts: Record<string, number>
   sections: Record<string, Section>
 }
@@ -879,6 +880,7 @@ export function meta(ix: CityIndex, rt: Realtime | null, now: number) {
     valid_until: end.date,
     counts: h.counts,
     source: { name: h.source_name, page: h.source_page, license: h.license_url },
+    extra_sources: (h.extra_sources ?? []).map((e) => ({ id: e.id, name: e.source_name, page: e.source_page, license: e.license_url, attribution: e.attribution })),
     realtime: rt?.status(now) ?? null,
   }
 }

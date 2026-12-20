@@ -1,12 +1,15 @@
 {
-  "_nota": "Città della sezione «Viaggia in continente». Unica fonte degli URL: build_city_index.py li copia nell'intestazione dell'indice e l'Edge Function «continente» li legge da lì. L'indice (orari compatti, fuori dal database) è ricostruito ogni notte dal workflow continente-index e pubblicato come asset della release GitHub «continente-<id>». URL verificati il 19/12/2026.",
+  "_nota": "Città della sezione «Viaggia in continente». Unica fonte degli URL: build_city_index.py li copia nell'intestazione dell'indice e l'Edge Function «continente» li legge da lì. L'indice (orari compatti, fuori dal database) è ricostruito ogni notte dal workflow continente-index e pubblicato come asset della release GitHub «continente-<id>». URL verificati il 19/12/2026. Roma: treni regionali Trenitalia (R, RV) aggiunti da extra_feeds, solo stazioni nel riquadro bbox [lat min, lon min, lat max, lon max] (20/12/2026).",
   "cities": [
     {
       "id": "roma",
       "name": "Roma",
       "region": "Lazio",
-      "center": [41.8986, 12.4769],
-      "operators": "ATAC · Roma TPL · Metro",
+      "center": [
+        41.8986,
+        12.4769
+      ],
+      "operators": "ATAC · Roma TPL · Metro · Trenitalia (regionali)",
       "static_url": "https://romamobilita.it/sites/default/files/rome_static_gtfs.zip",
       "rt": {
         "trip_updates": "https://romamobilita.it/sites/default/files/rome_rtgtfs_trip_updates_feed.pb",
@@ -15,7 +18,43 @@
       },
       "source_name": "Roma Servizi per la Mobilità",
       "source_page": "https://romamobilita.it/it/tecnologie/open-data",
-      "license_url": "https://romamobilita.it/it/tecnologie/open-data/dataset"
+      "license_url": "https://romamobilita.it/it/tecnologie/open-data/dataset",
+      "extra_feeds": [
+        {
+          "id": "trenitalia",
+          "url": "https://github.com/deryclem/trenitalia-gtfs/raw/main/gtfs-trenitalia.zip",
+          "bbox": [
+            41.6,
+            12.1,
+            42.3,
+            13.0
+          ],
+          "categories": [
+            "REG",
+            "RV"
+          ],
+          "labels": {
+            "REG": "R",
+            "RV": "RV"
+          },
+          "agency": "Trenitalia",
+          "source_name": "Trenitalia (orari ufficiali NeTEx dal Punto di accesso nazionale; conversione GTFS di Clément Desouche)",
+          "source_page": "https://github.com/deryclem/trenitalia-gtfs",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/",
+          "attribution": "Orari Trenitalia S.p.A. pubblicati sul NAP italiano (CCISS / MIT), convertiti in GTFS da Clément Desouche, CC BY 4.0",
+          "renames": [
+            {
+              "cat": "RV",
+              "ends": [
+                "Roma Termini",
+                "Fiumicino Aeroporto"
+              ],
+              "short": "LEO",
+              "long": "Leonardo Express"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

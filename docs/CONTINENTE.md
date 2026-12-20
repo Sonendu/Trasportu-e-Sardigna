@@ -67,3 +67,14 @@ npx supabase functions deploy continente --project-ref jayhcjuufgmtxrtpxwop
 - `initContinente()` espone `localFavorites()`, `openStop(f)`, `openLine(id)`: la pagina Profilo del sito (`renderFavorites` in `main.js`) mostra i preferiti di Roma nel gruppo «Roma · su questo dispositivo» e li apre passando a Roma. Ogni modifica emette l'evento `tes:favorites` su `window`.
 - Le mappe usano i controlli comuni di `maptools.js` (vedi `docs/MAPPE.md`); `near` = 40 km dal centro della città.
 
+## Treni regionali Trenitalia a Roma (20/12/2026)
+
+- Il feed di Roma Mobilità non ha i treni FL: si aggiungono con `extra_feeds` in `importer/continente.json`.
+- Fonte: orari ufficiali Trenitalia (NeTEx livello 1) pubblicati sul Punto di accesso nazionale (NAP, CCISS/MIT), nella **conversione GTFS di Clément Desouche** (`github.com/deryclem/trenitalia-gtfs`, CC BY 4.0, aggiornata ogni lunedì, non affiliata a Trenitalia). Attribuzione obbligatoria: riga «Treni: …» sotto la sezione (`extraSources` in `continente-api.js`, e `extra_sources` dalla `meta` dell'Edge), note legali e privacy.
+- `build_city_index.py` tiene solo: stazioni nel riquadro `bbox` `[lat min, lon min, lat max, lon max]` (oggi 41,60–42,30 / 12,10–13,00: 96 stazioni), categorie `REG` e `RV` (valide con Metrebus; Frecce e Intercity esclusi). Ogni relazione diventa una linea («R Roma Termini – Albano Laziale»), con destinazione = capolinea della corsa intera anche fuori area. `renames`: RV Termini ↔ Fiumicino = «LEO Leonardo Express».
+- Id: fermate `trenitalia:<codice stazione>`, corse `trenitalia:<numero treno>#n`, linee `trenitalia:<cat>:<origine>-<destinazione>`. Tipo 2 → modo `treno` (badge blu, filtro «Treni» nelle Linee, righe con la relazione scritta).
+- **Niente tempo reale** per i treni (il GTFS-RT di Roma non li contiene): solo orari programmati, in grigio.
+- Se il download del feed aggiuntivo fallisce, l'indice si costruisce lo stesso senza treni (avviso nel log del workflow).
+- Test (20/12): GTFS di Roma finto + Trenitalia vero, Edge eseguita in Node: tabellone di Roma Termini con RV, LEO, R; viaggio Termini → Fiumicino = Leonardo Express ogni 15 min; Tiburtina → Frascati = RV + R. +60 KB all'indice.
+- Alternativa più robusta (da fare se la conversione di terzi smette di aggiornarsi): scaricare dal NAP il NeTEx Trenitalia del Lazio e convertirlo nel nostro workflow (lo script `generate.py` del progetto citato è CC BY 4.0).
+

@@ -115,13 +115,41 @@ def interpolate(times):
     return times
 
 
-def build(city, zip_path, today=None):
+def nice_name(value):
+    """«ROMA TERMINI» → «Roma Termini» (i nomi delle stazioni Trenitalia sono in maiuscolo)."""
+    value = (value or "").strip()
+    if value and value.upper() == value:
+        small = {"di", "del", "della", "dei", "delle", "e", "in", "a", "da", "al", "sul"}
+        words = []
+        for i, w in enumerate(value.lower().split(" ")):
+            w = "-".join(p[:1].upper() + p[1:] if (i == 0 or p not in small) else p for p in w.split("-"))
+            words.append(w.replace("S.", "S.").replace("'", "'"))
+        value = " ".join(words)
+        value = value.replace("Ll", "LL").replace("Uir", "UIR")
+    return value
+
+
+def build(city, zip_path, today=None, extras=()):
+    """extras: [(percorso_zip, cfg)] con cfg = voce di city["extra_feeds"]."""
     tz = ZoneInfo("Europe/Rome")
     today = today or datetime.now(tz).date()
     base = today - timedelta(days=1)
     S = Strings()
+    feeds = [(zip_path, None)] + list(extras)
+    routes = {}
+    r_id, r_short, r_long, r_agency, r_type, r_color, r_text = (
+        array("I"), array("I"), array("I"), array("I"), array("H"), array("I"), array("I"))
+    s_id, s_code, s_name, s_wheel = array("I"), array("I"), array("I"), array("B")
+    s_lat, s_lon = array("f"), array("f")
+    svc_mask = array("I")
+    trips = {}
+    freqs = {}
+    times = {}
+    extra_ends = {}  # corsa dei feed aggiuntivi -> (categoria, origine, destinazione)
 
-    with zipfile.ZipFile(zip_path) as zf:
+    for zip_path, extra in feeds:
+      pfx = f"{extra['id']}:" if extra else ""
+      with zipfile.ZipFile(zip_path) as zf:
         # --- agenzie e linee -------------------------------------------------
         agencies = {}
         rows = open_csv(zf, "agency.txt", required=False)
@@ -129,10 +157,13 @@ def build(city, zip_path, today=None):
             agencies[r.get("agency_id", "") or ""] = r.get("agency_name", "")
         default_agency = next(iter(agencies.values()), "")
 
-        routes = {}
-        r_id, r_short, r_long, r_agency, r_type, r_color, r_text = (
-            array("I"), array("I"), array("I"), array("I"), array("H"), array("I"), array("I"))
+        feed_routes = {}  # feed aggiuntivo: route_id -> categoria (es. REG)
         for r in open_csv(zf, "routes.txt"):
+            if extra:
+                cat = (r.get("route_short_name") or "").strip()
+                if cat in extra.get("categories", []):
+                    feed_routes[r["route_id"]] = cat
+                continue
             rid = r["route_id"]
             routes[rid] = len(r_id)
             r_id.append(S(rid))
@@ -145,30 +176,34 @@ def build(city, zip_path, today=None):
                 r_type.append(3)
             r_color.append(parse_color(r.get("route_color")))
             r_text.append(parse_color(r.get("route_text_color")))
-        log(f"linee: {len(r_id)}")
+        log(f"{pfx or 'principale:'} linee: {len(feed_routes) if extra else len(r_id)}")
 
         # --- fermate ----------------------------------------------------------
         stops = {}
-        s_id, s_code, s_name, s_wheel = array("I"), array("I"), array("I"), array("B")
-        s_lat, s_lon = array("f"), array("f")
+        all_names = {}  # feed aggiuntivo: anche le stazioni fuori area (capolinea)
+        bbox = extra.get("bbox") if extra else None
         for r in open_csv(zf, "stops.txt"):
+            if extra:
+                all_names[r["stop_id"]] = nice_name(r.get("stop_name", ""))
             if (r.get("location_type") or "0").strip() not in ("", "0"):
                 continue
             try:
                 lat, lon = float(r["stop_lat"]), float(r["stop_lon"])
             except (KeyError, ValueError):
                 continue
+            if bbox and not (bbox[0] <= lat <= bbox[2] and bbox[1] <= lon <= bbox[3]):
+                continue
             stops[r["stop_id"]] = len(s_id)
-            s_id.append(S(r["stop_id"]))
-            s_code.append(S(r.get("stop_code", "")))
-            s_name.append(S(r.get("stop_name", "")))
+            s_id.append(S(pfx + r["stop_id"] if not extra else f"{pfx}{r.get('stop_code') or r['stop_id']}"))
+            s_code.append(S("" if extra else r.get("stop_code", "")))
+            s_name.append(S(nice_name(r.get("stop_name", "")) if extra else r.get("stop_name", "")))
             s_lat.append(lat)
             s_lon.append(lon)
             try:
                 s_wheel.append(int(r.get("wheelchair_boarding") or 0) % 256)
             except ValueError:
                 s_wheel.append(0)
-        log(f"fermate: {len(s_id)}")
+        log(f"{pfx or 'principale:'} fermate: {len(stops)}")
 
         # --- calendario: maschera di DAYS bit a partire da «base» ------------
         masks = {}
@@ -195,17 +230,25 @@ def build(city, zip_path, today=None):
                 m &= ~(1 << i)
             masks[r["service_id"]] = m
         services = {}
-        svc_mask = array("I")
         for sid, m in masks.items():
             if m:
                 services[sid] = len(svc_mask)
                 svc_mask.append(m)
-        log(f"servizi attivi nella finestra: {len(svc_mask)}")
+        log(f"{pfx or 'principale:'} servizi attivi nella finestra: {len(services)}")
 
         # --- corse ------------------------------------------------------------
-        trips = {}
+        n_trips = 0
         for r in open_csv(zf, "trips.txt"):
             svc = services.get(r["service_id"])
+            if extra:
+                cat = feed_routes.get(r["route_id"])
+                if svc is None or cat is None:
+                    continue
+                n_trips += 1
+                tid = f"{pfx}{r.get('trip_short_name') or n_trips}#{n_trips}"
+                trips[pfx + r["trip_id"]] = [None, 0, "", svc, tid]
+                extra_ends[pfx + r["trip_id"]] = [cat, None, None, r.get("trip_short_name", "")]
+                continue
             route = routes.get(r["route_id"])
             if svc is None or route is None:
                 continue
@@ -213,13 +256,13 @@ def build(city, zip_path, today=None):
                 direction = int(r.get("direction_id") or 0) % 2
             except ValueError:
                 direction = 0
-            trips[r["trip_id"]] = (route, direction, r.get("trip_headsign", "") or "", svc)
-        log(f"corse nella finestra: {len(trips)}")
+            n_trips += 1
+            trips[r["trip_id"]] = [route, direction, r.get("trip_headsign", "") or "", svc, r["trip_id"]]
+        log(f"{pfx or 'principale:'} corse nella finestra: {n_trips}")
 
-        freqs = {}
         rows = open_csv(zf, "frequencies.txt", required=False)
         for r in rows or []:
-            if r["trip_id"] in trips:
+            if not extra and r["trip_id"] in trips:
                 a, b = parse_time(r["start_time"]), parse_time(r["end_time"])
                 try:
                     h = int(r["headway_secs"])
@@ -229,23 +272,58 @@ def build(city, zip_path, today=None):
                     freqs.setdefault(r["trip_id"], []).append((a, b, h))
 
         # --- orari: raggruppati per corsa -------------------------------------
-        times = {}
         n_rows = 0
         for r in open_csv(zf, "stop_times.txt"):
-            tid = r["trip_id"]
+            tid = pfx + r["trip_id"]
             if tid not in trips:
-                continue
-            stop = stops.get(r["stop_id"])
-            if stop is None:
                 continue
             try:
                 seq = int(r["stop_sequence"])
             except (KeyError, ValueError):
                 continue
+            if extra:
+                # capolinea della corsa intera, anche fuori area, per il nome della relazione
+                ends = extra_ends[tid]
+                name = all_names.get(r["stop_id"], "")
+                if ends[1] is None or seq < ends[1][0]:
+                    ends[1] = (seq, name)
+                if ends[2] is None or seq > ends[2][0]:
+                    ends[2] = (seq, name)
+            stop = stops.get(r["stop_id"])
+            if stop is None:
+                continue
             times.setdefault(tid, []).append(
                 (seq, stop, parse_time(r.get("arrival_time")), parse_time(r.get("departure_time"))))
             n_rows += 1
-        log(f"orari letti: {n_rows}")
+        log(f"{pfx or 'principale:'} orari letti: {n_rows}")
+
+      # feed aggiuntivo: una «linea» per categoria e relazione (es. «R Roma Termini – Albano Laziale»)
+      if extra:
+        labels = extra.get("labels", {})
+        for tid, ends in extra_ends.items():
+            if tid not in times:
+                continue
+            cat, first, last, _num = ends
+            origin, dest = (first or (0, ""))[1], (last or (0, ""))[1]
+            short, long_name = labels.get(cat, cat), f"{origin} – {dest}"
+            for rn in extra.get("renames", []):
+                if rn.get("cat") == cat and {origin, dest} == set(rn.get("ends", [])):
+                    short, long_name = rn.get("short", short), f"{rn.get('long', '')} · {origin} – {dest}"
+            key = (pfx, cat, origin, dest)
+            route = routes.get(key)
+            if route is None:
+                route = len(r_id)
+                routes[key] = route
+                r_id.append(S(f"{pfx}{cat}:{origin}-{dest}"))
+                r_short.append(S(short))
+                r_long.append(S(long_name))
+                r_agency.append(S(extra.get("agency", "")))
+                r_type.append(2)
+                r_color.append(parse_color(extra.get("color")))
+                r_text.append(parse_color(extra.get("text_color")))
+            t = trips[tid]
+            t[0], t[2] = route, dest
+        extra_ends.clear()
 
     # --- percorsi e profili orari --------------------------------------------
     # percorso = (linea, direzione, destinazione, sequenza fermate)
@@ -265,7 +343,7 @@ def build(city, zip_path, today=None):
         if arr is None or dep is None:
             continue
         start = dep[0]
-        route, direction, head, svc = trips[tid]
+        route, direction, head, svc, tid_str = trips[tid]
         # partenza da ogni fermata, arrivo al capolinea
         rel = tuple(d - start for d in dep[:-1]) + (arr[-1] - start,)
         skey = (route, direction, head, tuple(r[1] for r in rows))
@@ -284,10 +362,10 @@ def build(city, zip_path, today=None):
             for a, b, h in freqs[tid]:
                 t = a
                 while t < b:
-                    trip_rows.append((pr, t, svc, S(f"{tid}@{t}")))
+                    trip_rows.append((pr, t, svc, S(f"{tid_str}@{t}")))
                     t += h
         else:
-            trip_rows.append((pr, start, svc, S(tid)))
+            trip_rows.append((pr, start, svc, S(tid_str)))
     del times
     # profili ordinati per percorso, corse per (profilo, partenza)
     order = sorted(range(len(pr_rows)), key=lambda i: (pr_rows[i][0], i))
@@ -356,6 +434,8 @@ def build(city, zip_path, today=None):
         "source_name": city.get("source_name", ""),
         "source_page": city.get("source_page", ""),
         "license_url": city.get("license_url", ""),
+        "extra_sources": [{k: e.get(k, "") for k in ("id", "source_name", "source_page", "license_url", "attribution")}
+                          for _z, e in extras],
         "counts": {"stops": len(s_id), "routes": len(r_id), "stop_patterns": len(sp_rows),
                    "time_profiles": len(pr_rows), "trips": len(trip_rows), "profile_times": len(pr_time)},
         "sections": {},
@@ -388,6 +468,7 @@ def main():
     ap.add_argument("--zip", help="GTFS già scaricato (altrimenti lo scarica)")
     ap.add_argument("--out", help="file di uscita (default dist/continente/<city>-index.bin.gz)")
     ap.add_argument("--today", help="data di riferimento YYYY-MM-DD (test)")
+    ap.add_argument("--extra-dir", help="cartella con i feed aggiuntivi già scaricati (<id>.zip)")
     args = ap.parse_args()
 
     cfg = json.loads((ROOT / "continente.json").read_text(encoding="utf-8"))
@@ -404,7 +485,24 @@ def main():
             while chunk := res.read(1 << 20):
                 fh.write(chunk)
     today = date.fromisoformat(args.today) if args.today else None
-    blob, header = build(city, zip_path, today)
+    extras = []
+    for extra in city.get("extra_feeds", []):
+        path = Path(args.extra_dir) / f"{extra['id']}.zip" if args.extra_dir else ROOT / "data" / f"continente_{city['id']}_{extra['id']}.zip"
+        if not path.exists():
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                log(f"scarico {extra['url']}")
+                req = urllib.request.Request(extra["url"], headers={"User-Agent": "trasportuesardigna.it"})
+                with urllib.request.urlopen(req, timeout=300) as res, open(path, "wb") as fh:
+                    while chunk := res.read(1 << 20):
+                        fh.write(chunk)
+                zipfile.ZipFile(path).close()
+            except Exception as exc:  # il feed aggiuntivo non deve bloccare la città
+                log(f"ATTENZIONE: feed aggiuntivo {extra['id']} saltato: {exc}")
+                path.unlink(missing_ok=True)
+                continue
+        extras.append((path, extra))
+    blob, header = build(city, zip_path, today, extras)
     out = Path(args.out) if args.out else ROOT.parent / "dist" / "continente" / f"{city['id']}-index.bin.gz"
     out.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(out, "wb", compresslevel=9) as fh:

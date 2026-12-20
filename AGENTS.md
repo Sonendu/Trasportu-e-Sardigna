@@ -62,6 +62,9 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
   locale. Profilo raggruppa Fermate/Linee/Viaggi + «Roma · su questo dispositivo».
 - Ogni nuova chiave locale o uso della posizione va riportato in privacy §2.4/§11 e
   cookie §2/§4 (`app/public/documenti-legali/pagine/`).
+- **Treni a Roma** (20/12): Trenitalia R/RV dell'area di Roma nell'indice `continente-roma`
+  via `extra_feeds` (conversione GTFS di terzi del NeTEx NAP, CC BY 4.0 → attribuzione
+  obbligatoria). Nessun tempo reale per i treni. Dettagli: `docs/CONTINENTE.md`.
 - Nominatim: cache/coda già conformi alla policy (max 1 req/s, viewbox
   Sardegna): NON aggiungere chiamate fuori da `geocodePlaces` e `geocodeInCity` (stessa coda).
 - Orari: Europe/Rome, mai troncare >24h (etichetta «+1»).

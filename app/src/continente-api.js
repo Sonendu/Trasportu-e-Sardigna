@@ -15,6 +15,8 @@ export const CITIES = [
     center: [41.8986, 12.4769],
     viewbox: '12.20,42.10,12.75,41.65', // lon sx, lat alto, lon dx, lat basso (indirizzi)
     source: { name: 'Roma Servizi per la Mobilità', url: 'https://romamobilita.it/it/tecnologie/open-data' },
+    // treni regionali: attribuzione richiesta dalla licenza CC BY 4.0 (vale anche se il server non la restituisce)
+    extraSources: [{ id: 'trenitalia', page: 'https://github.com/deryclem/trenitalia-gtfs', attribution: 'orari Trenitalia dal Punto di accesso nazionale, conversione GTFS di Clément Desouche (CC BY 4.0)' }],
   },
 ]
 

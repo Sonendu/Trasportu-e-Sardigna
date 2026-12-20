@@ -711,6 +711,8 @@
     .ct-line-grid{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px;max-height:340px;overflow:auto;padding:2px}
     .ct-line-grid button{border:0;background:transparent;padding:0;border-radius:9px}
     .ct-line-grid button .ct-line{min-width:52px;height:40px;font-size:calc(.9rem * var(--text-scale))}
+    .ct-line-grid button.ct-train{flex:1 1 100%;display:flex;align-items:center;gap:10px;min-height:44px;padding:2px 8px 2px 2px;text-align:left;color:var(--ink);font:inherit;font-size:calc(.86rem * var(--text-scale));border:1px solid var(--line);background:var(--surface);cursor:pointer}
+    .ct-line-grid button.ct-train:hover{border-color:var(--green-800)}
     .ct-line-grid button:focus-visible .ct-line,.ct-line-grid button[aria-pressed="true"] .ct-line{outline:3px solid var(--focus);outline-offset:2px}
     .ct-line-detail{margin-top:16px}
     .ct-dir{margin-top:12px;flex-wrap:wrap;border-radius:16px}
@@ -1450,7 +1452,7 @@
         <div class="ct-panel" id="ctPanel-lines" role="tabpanel" aria-labelledby="ctTab-lines" hidden>
           <section class="panel page-card" aria-labelledby="ctLineSearchTitle">
             <h2 id="ctLineSearchTitle">Cerca una linea</h2>
-            <p>Numero o nome della linea: bus, tram e metropolitana.</p>
+            <p>Numero o nome della linea: bus, tram, metropolitana e treni regionali.</p>
             <div class="search-row ct-line-search">
               <div class="field">
                 <label for="ctLineInput">Linea</label>
@@ -1462,6 +1464,7 @@
               <label class="check-label"><input type="checkbox" name="ctMode" value="bus" checked> Bus</label>
               <label class="check-label"><input type="checkbox" name="ctMode" value="tram" checked> Tram</label>
               <label class="check-label"><input type="checkbox" name="ctMode" value="metro" checked> Metro</label>
+              <label class="check-label"><input type="checkbox" name="ctMode" value="treno" checked> Treni</label>
               <label class="check-label"><input type="checkbox" name="ctMode" value="altro" checked> Altro</label>
             </div>
             <div id="ctLineFavs" class="fav-lines" hidden><h3 class="fav-lines-title">Le tue linee</h3><div class="fav-lines-list" id="ctLineFavsList"></div></div>

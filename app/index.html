@@ -970,11 +970,36 @@
     .line-mode-switch{display:flex;gap:6px;margin:12px 0 4px;padding:4px;border:1px solid var(--line);border-radius:999px;width:max-content;max-width:100%}
     .line-mode-switch button{display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-weight:600;cursor:pointer}
     .line-mode-switch button svg{width:18px;height:18px}
+    @media(max-width:640px){.line-mode-switch{width:100%}.line-mode-switch button{flex:1 1 0;justify-content:center;padding:6px 6px;font-size:calc(.82rem * var(--text-scale))}.line-mode-switch button svg{width:16px;height:16px}}
     .line-mode-switch button[aria-pressed="true"]{background:var(--green-800);color:#fff}
     [data-mode="times"] #lineMapWrap,[data-mode="times"] #lineStops,[data-mode="times"] .ct-line-layout,[data-mode="times"] .line-dir-note{display:none}
-    [data-mode="route"] #lineTimetable,[data-mode="route"] #ctLineTimetable{display:none}
+    [data-mode="route"] #lineTimetable,[data-mode="route"] #ctLineTimetable,[data-mode="stops"] #lineTimetable,[data-mode="stops"] #ctLineTimetable{display:none}
+    [data-mode="route"] #lineStops,[data-mode="route"] .ct-line-stops,[data-mode="stops"] #lineMapWrap,[data-mode="stops"] .ct-line-map-card{display:none}
+    [data-mode] .ct-line-layout{grid-template-columns:1fr}
+    [data-mode="stops"] .ct-line-stops,[data-mode="stops"] #lineStops{max-height:none}
+    [data-mode="route"] #ctLineMap,[data-mode="route"] #lineMap{height:min(62vh,560px)!important}
     .line-dir-note{margin:8px 0 0}
-    @media(max-width:880px){[data-mode="route"] .ct-line-layout{display:flex;flex-direction:column;align-items:stretch}[data-mode="route"] .ct-line-map-card{order:-1}[data-mode="route"] #ctLineMap,[data-mode="route"] #lineMap{height:min(58vh,460px)!important}}
+    .line-stop{grid-template-columns:minmax(0,1fr) auto}
+    .line-stop-open{display:grid;grid-template-columns:25px minmax(0,1fr) auto;gap:9px;align-items:center;min-height:50px;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);font:inherit;padding:0 4px;border-radius:10px;cursor:pointer}
+    .line-stop-open:hover{background:var(--surface-soft,rgba(0,0,0,.04))}
+    .line-stop-open:disabled{cursor:default}
+    .line-stop-tt,.ct-stop-tt{border:1px solid var(--line);background:var(--surface);color:var(--green-800);border-radius:999px;min-height:36px;padding:4px 12px;font:inherit;font-weight:700;font-size:calc(.74rem * var(--text-scale));cursor:pointer;flex:0 0 auto}
+    .line-stop.is-here,.ct-line-stops li.is-here{background:rgba(8,123,82,.09);border-radius:10px}
+    .line-stop.is-here .line-stop-index{background:var(--green-800);color:#fff}
+    .ct-line-stops li{display:flex;align-items:center;gap:6px}
+    .ct-line-stops li>button:first-of-type{flex:1 1 auto}
+    .ct-line-stops .ct-stop-tt{width:auto;display:inline-block;margin-right:4px;border:1px solid var(--line);background:var(--surface);color:var(--green-800);border-radius:999px;padding:4px 12px;font-weight:700}
+    .ct-line-chip{border:0;padding:0;background:transparent;cursor:pointer;border-radius:8px;line-height:0}
+    .ct-line-chip:focus-visible,.line-number-btn:focus-visible{outline:3px solid var(--green-800);outline-offset:2px}
+    .ct-line-chip:hover .ct-line{filter:brightness(1.12)}
+    .line-number-btn{border:0;cursor:pointer;font-family:inherit}
+    .lines-here{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 0 6px}
+    .lines-here-label{font-size:calc(.78rem * var(--text-scale));color:var(--muted);font-weight:700;margin-right:2px}
+    .lines-here .line-number{height:32px;min-width:38px}
+    .ct-popup{display:grid;gap:4px;min-width:180px}
+    .ct-popup-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+    .ct-popup-actions .refresh-button{min-height:34px;padding:4px 10px;font-size:12px}
+    @media(max-width:880px){[data-mode="route"] #ctLineMap,[data-mode="route"] #lineMap{height:min(58vh,460px)!important}}
     .dir-arrow-icon{background:none;border:0}
     .dir-arrow{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.35);transform:rotate(var(--a))}
     .dir-arrow svg{width:13px;height:13px;fill:#fff;stroke:#fff;stroke-width:1.5;stroke-linejoin:round}

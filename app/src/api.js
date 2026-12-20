@@ -1421,6 +1421,43 @@ export async function lineTimetable(line, directionKey, date) {
   })
 }
 
+// Fermata dal suo uuid nel DB (dall'elenco fermate di una linea al tabellone).
+export async function stopById(id) {
+  if (!UUID_RE.test(String(id))) throw new Error('Fermata non valida.')
+  let rows
+  try {
+    rows = await restGet(`/stops?id=eq.${id}&select=id,gtfs_stop_id,name,latitude,longitude,operators(code,name)&limit=1`)
+  } catch {
+    rows = await restGet(`/stops?id=eq.${id}&select=id,gtfs_stop_id,name,latitude,longitude&limit=1`)
+  }
+  const row = Array.isArray(rows) ? rows[0] : null
+  if (!row) throw new Error('Fermata non trovata.')
+  const op = row.operators || {}
+  // stesso formato della ricerca: CTM con tabellone via ctm-cache (gtfs_stop_id)
+  return dbStop({ ...row, operator_code: op.code, operator_name: op.name })
+}
+
+// Linea di una partenza del tabellone (per aprire percorso, fermate e orari).
+export async function lineFromTrip(dep) {
+  const tid = dep?.trip_id
+  const filter = tid && UUID_RE.test(String(tid))
+    ? `id=eq.${tid}`
+    : `gtfs_trip_id=eq.${encodeURIComponent(dep?.gtfs_trip_id || tid || '')}`
+  const rows = await restGet(`/trips?select=routes(id,gtfs_route_id,short_name,long_name,route_type,operator_id,operators(name))&${filter}&limit=1`)
+  const r = Array.isArray(rows) ? rows[0]?.routes : null
+  if (!r) throw new Error('Linea non trovata.')
+  return {
+    feed_id: 'db',
+    route_id: r.id,
+    gtfs_route_id: r.gtfs_route_id,
+    mode: routeMode(r.route_type),
+    short_name: r.short_name,
+    long_name: r.long_name,
+    agency: r.operators?.name || 'Operatore',
+    operator_id: r.operator_id,
+  }
+}
+
 export async function lineDetail(line) {
   const lineKey = `linedetail:${line?.feed_id || ''}:${line?.route_id || line?.id || line?.gtfs_route_id || ''}`
   return cached(lineKey, API_TTL.lineDetail, async () => {
@@ -1479,6 +1516,7 @@ export async function lineDetail(line) {
         try {
           const data = await rpc('trip_stop_times', { p_trip_id: trip.id })
           stops = (Array.isArray(data) ? data : []).map((stop) => ({
+            id: stop.stop_id,
             name: stop.stop_name,
             lat: stop.latitude,
             lon: stop.longitude,

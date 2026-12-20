@@ -1,9 +1,10 @@
 // Menu della linea (Sardegna e Continente): toccando una linea si sceglie
-// «Mostra percorso» (mappa con il tracciato e le frecce della direzione)
-// oppure «Orari di partenza». Più le frecce di direzione sulle mappe.
+// «Mostra percorso» (mappa con il tracciato e le frecce della direzione),
+// «Fermate della linea» o «Orari di partenza». Più le frecce sulle mappe.
 import L from 'leaflet'
 
 const ICON_ROUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h6.5a3.5 3.5 0 0 0 0-7h-5a3.5 3.5 0 0 1 0-7H16"/></svg>'
+const ICON_STOPS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M7 4v16"/><circle cx="7" cy="6" r="2.2" fill="currentColor"/><circle cx="7" cy="12" r="2.2" fill="currentColor"/><circle cx="7" cy="18" r="2.2" fill="currentColor"/><path d="M12 6h8M12 12h8M12 18h8"/></svg>'
 const ICON_TIMES = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>'
 
 let dlg = null
@@ -18,6 +19,7 @@ function build() {
       <button class="modal-close" type="button" data-pick="" aria-label="Chiudi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="line-menu-body">
       <button type="button" class="line-menu-opt" data-pick="route">${ICON_ROUTE}<span><strong>Mostra percorso</strong><small>Mappa con il tracciato e la direzione di marcia</small></span></button>
+      <button type="button" class="line-menu-opt" data-pick="stops">${ICON_STOPS}<span><strong>Fermate della linea</strong><small>Elenco delle fermate: tocca una fermata per le attese</small></span></button>
       <button type="button" class="line-menu-opt" data-pick="times">${ICON_TIMES}<span><strong>Orari di partenza</strong><small>Partenze per fermata e giorno</small></span></button>
     </div></div>`
   dlg.addEventListener('click', (e) => {
@@ -36,7 +38,7 @@ function finish(v) {
   r?.(v)
 }
 
-/** Chiede cosa mostrare della linea. Risolve 'route' | 'times' | null (annullato). */
+/** Chiede cosa mostrare della linea. Risolve 'route' | 'stops' | 'times' | null (annullato). */
 export function askLineView({ title, sub, badge } = {}) {
   if (!dlg) build()
   if (resolver) finish(null)
@@ -52,14 +54,14 @@ export function askLineView({ title, sub, badge } = {}) {
   })
 }
 
-/** Interruttore «Percorso | Orari» dentro il dettaglio della linea. */
+/** Interruttore «Percorso | Fermate | Orari» dentro il dettaglio della linea. */
 export function mountModeSwitch(box, mode, onChange) {
   if (!box) return
   if (!box.childElementCount) {
     box.classList.add('line-mode-switch')
     box.setAttribute('role', 'group')
     box.setAttribute('aria-label', 'Cosa mostrare della linea')
-    for (const [k, label, icon] of [['route', 'Percorso', ICON_ROUTE], ['times', 'Orari di partenza', ICON_TIMES]]) {
+    for (const [k, label, icon] of [['route', 'Percorso', ICON_ROUTE], ['stops', 'Fermate', ICON_STOPS], ['times', 'Orari', ICON_TIMES]]) {
       const b = document.createElement('button')
       b.type = 'button'
       b.dataset.mode = k

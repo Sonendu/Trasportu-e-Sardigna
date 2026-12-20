@@ -296,7 +296,7 @@ import { initContinente } from './continente.js'
     ensureMap('journey');renderFavorites();updateAccountUI();if(apiStoredSession()){syncFavoritesAfterLogin().catch(()=>{});}
     if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{}));}
     if(location.hash==='#fermate')switchView('stops');else if(location.hash==='#linee')switchView('lines');else if(location.hash==='#salvati')switchView('saved');else if(location.hash==='#mappa')switchView('map');else if(location.hash==='#avvisi')switchView('alerts');else if(location.hash==='#impostazioni')switchView('settings');else if(location.hash==='#continente')switchView('continente');else if(location.hash==='#viaggio'||location.hash==='#viaggia')switchView('journey');
-    setScopeUI(scope);if(state.view==='continente')markNav(navView);else if(scope==='roma'&&!location.hash)go('journey');
+    setScopeUI(scope);if(state.view==='continente'){const ct=continente?.currentTab?.();navView=Object.keys(CT_TAB).find(k=>CT_TAB[k]===ct)||navView;markNav(navView);}else if(scope==='roma'&&!location.hash)go('journey');
     function viewFromHash(){return {'#viaggia':'journey','#viaggio':'journey','#fermate':'stops','#linee':'lines','#salvati':'saved','#mappa':'map','#avvisi':'alerts','#impostazioni':'settings','#continente':'continente'}[location.hash]||null;}
     window.addEventListener('hashchange',()=>{const v=viewFromHash();if(v&&v!==state.view)switchView(v);});
     const y=$id('year');if(y)y.textContent=String(new Date().getFullYear());

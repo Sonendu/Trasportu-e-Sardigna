@@ -161,7 +161,8 @@ export function initContinente({ announce } = {}) {
     visible: false,
     city: store.get('ct-city', CITIES[0].id),
     meta: null,
-    tab: 'trip',
+    // dopo un cambio di città la pagina si ricarica sulla stessa scheda
+    tab: (() => { try { const t = sessionStorage.getItem('ct-tab-reload'); sessionStorage.removeItem('ct-tab-reload'); return t || 'trip' } catch { return 'trip' } })(),
     stop: null,
     board: null,
     sort: store.get('ct-sort', 'line'),
@@ -216,9 +217,12 @@ export function initContinente({ announce } = {}) {
     if (id === st.city) return
     st.city = id
     store.set('ct-city', id)
-    st.stop = null; st.board = null; st.lines = null; st.line = null; st.meta = null
-    renderCities()
-    loadMeta()
+    // tabellone, mappe, linee e percorso dipendono dalla città: si riparte puliti
+    // ricaricando la pagina sulla stessa scheda (cambiare città è raro)
+    say(`Carico ${cityCfg().name}…`)
+    try { sessionStorage.setItem('ct-tab-reload', st.tab) } catch {}
+    history.replaceState(null, '', '#continente')
+    location.reload()
   }
 
   function rtStatusText(rt) {
@@ -1349,6 +1353,11 @@ export function initContinente({ announce } = {}) {
   let started = false
   function start() {
     started = true
+    const ex = cityCfg().examples || {}
+    for (const [id, k] of [['ctFrom', 'from'], ['ctTo', 'to'], ['ctStopInput', 'stop'], ['ctLineInput', 'line']]) {
+      const input = $id(id)
+      if (input && ex[k]) input.placeholder = ex[k]
+    }
     renderCities()
     renderFavorites()
     loadMeta()
@@ -1361,7 +1370,8 @@ export function initContinente({ announce } = {}) {
     localFavorites() { return { stops: favorites(), lines: lineFavorites() } },
     openStop(f) { st.tab = 'stops'; selectStop(f, { quiet: true }) },
     openLine(id) { st.tab = 'lines'; openLine(id) },
-    // scheda scelta dal menu del sito (interruttore Sardegna/Roma)
+    currentTab() { return st.tab },
+    // scheda scelta dal menu del sito (interruttore Sardegna/Continente)
     tab(name) {
       if (!tabs.some((t) => t.dataset.ctTab === name)) return
       st.tab = name

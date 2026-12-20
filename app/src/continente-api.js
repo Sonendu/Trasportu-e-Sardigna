@@ -14,6 +14,8 @@ export const CITIES = [
     operators: 'ATAC · Roma TPL · Metro',
     center: [41.8986, 12.4769],
     viewbox: '12.20,42.10,12.75,41.65', // lon sx, lat alto, lon dx, lat basso (indirizzi)
+    // esempi nei campi di ricerca
+    examples: { from: 'Es. La mia posizione, Termini, via del Corso 10', to: 'Es. Colosseo, San Pietro, Piazza Navona', stop: 'Es. Termini oppure 70101', line: 'Es. 64, 8, Metro A' },
     source: { name: 'Roma Servizi per la Mobilità', url: 'https://romamobilita.it/it/tecnologie/open-data' },
     // treni regionali: attribuzione richiesta dalla licenza CC BY 4.0 (vale anche se il server non la restituisce)
     extraSources: [{ id: 'trenitalia', page: 'https://github.com/deryclem/trenitalia-gtfs', attribution: 'orari Trenitalia dal Punto di accesso nazionale, conversione GTFS di Clément Desouche (CC BY 4.0)' }],
@@ -25,6 +27,7 @@ export const CITIES = [
     operators: 'GTT · Metro · Trenitalia',
     center: [45.0703, 7.6869],
     viewbox: '7.50,45.17,7.82,44.97',
+    examples: { from: 'Es. La mia posizione, Porta Nuova, via Roma 20', to: 'Es. Mole Antonelliana, Lingotto, Piazza Castello', stop: 'Es. Porta Nuova oppure Porta Susa', line: 'Es. 4, 15, M1' },
     // licenza GTT: citare la fonte con link a gtt.to.it; vietato l'uso commerciale senza autorizzazione scritta
     source: { name: 'GTT S.p.A. – Gruppo Torinese Trasporti', url: 'https://www.gtt.to.it' },
     extraSources: [{ id: 'trenitalia', page: 'https://github.com/deryclem/trenitalia-gtfs', attribution: 'orari Trenitalia dal Punto di accesso nazionale, conversione GTFS di Clément Desouche (CC BY 4.0)' }],
@@ -36,6 +39,7 @@ export const CITIES = [
     operators: 'ATM · Metro',
     center: [45.4642, 9.19],
     viewbox: '9.04,45.56,9.32,45.38',
+    examples: { from: 'Es. La mia posizione, Cadorna, corso Buenos Aires 10', to: 'Es. Duomo, Navigli, Stazione Centrale', stop: 'Es. Duomo oppure Loreto', line: 'Es. M1, 90, 3' },
     // nessun tempo reale aperto: solo orari programmati (mai inventare il live)
     realtime: false,
     source: { name: 'Comune di Milano – orari ATM (CC BY 4.0)', url: 'https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs' },

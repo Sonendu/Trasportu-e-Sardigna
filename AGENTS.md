@@ -46,7 +46,7 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
   GitHub `continente-roma`, workflow `continente-index`) + Edge `continente` con
   GTFS-RT di Roma Mobilità; viaggio A→B con `op=plan` (`router.ts`). Dettagli: `docs/CONTINENTE.md`. Colori orari su tutto
   il sito: verde = live, grigio = programmato (variabili `--time-live/--time-sched`).
-- **Grafica 19/12** (online dal 19/12, `main`): interruttore Sardegna/Roma
+- **Grafica 19/12** (online dal 19/12, `main`): interruttore Sardegna/Continente (20/12: il tasto «Roma» è diventato «Continente», valore interno `tes:scope`='roma' invariato; la città si sceglie nella riga «Città» in cima alla sezione, pillole da `CITIES` in `continente-api.js`, per ora solo Roma + «Altre città · in arrivo»)
   nell'intestazione (`data-scope`, `localStorage tes:scope`); lo stesso menu apre le
   sezioni dell'area scelta (`go()`/`CT_TAB` in main.js, `continente.tab()`); barra
   mobile Viaggia/Fermate/Linee/Mappa/Profilo; CSS nel blocco «Nuova grafica» in fondo a

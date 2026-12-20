@@ -193,7 +193,7 @@ export function initContinente({ announce } = {}) {
       const mark = el('span', 'ct-city-mark', c.name.slice(0, 2).toUpperCase())
       mark.setAttribute('aria-hidden', 'true')
       const t = el('span')
-      t.append(el('strong', '', c.name), el('span', '', `${c.region} · ${c.operators}`))
+      t.append(el('strong', '', c.name), el('span', 'ct-city-sub', `${c.region} · ${c.operators}`))
       b.append(mark, t)
       b.addEventListener('click', () => selectCity(c.id))
       box.append(b)
@@ -204,7 +204,7 @@ export function initContinente({ announce } = {}) {
     soon.setAttribute('role', 'radio')
     soon.setAttribute('aria-checked', 'false')
     const t = el('span')
-    t.append(el('strong', '', 'Altre città'), el('span', '', 'In arrivo'))
+    t.append(el('strong', '', 'Altre città'), el('span', 'ct-city-sub', 'In arrivo'))
     const mark = el('span', 'ct-city-mark', '+')
     mark.style.background = 'var(--sand-200)'
     mark.style.color = 'var(--muted)'

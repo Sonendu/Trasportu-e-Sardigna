@@ -880,10 +880,19 @@
     body.dark-mode .scope-switch{background:var(--sand-200)}
     body.dark-mode .scope-btn[aria-pressed="true"]{background:#a6c5b1;color:#102b24}
     .header-alerts{display:none!important}
-    /* in Roma le sezioni si scelgono dalla navigazione del sito: niente doppie schede né scelta della città */
-    .ct-tabs,#ctCities,.ct-city-head>div:first-child{display:none!important}
+    /* in Continente le sezioni si scelgono dalla navigazione del sito: niente doppie schede */
+    .ct-tabs,.ct-city-head>div:first-child{display:none!important}
     .ct-city-card{padding-block:12px}
     .ct-city-card .ct-city-head{justify-content:flex-start}
+    /* scelta della città: riga compatta di pillole */
+    .ct-city-pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+    .ct-city-label{margin:0;font-size:calc(11.5px * var(--text-scale));font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+    .ct-city-pick .ct-cities{margin:0;gap:8px;flex:1 1 auto}
+    .ct-city-pick .ct-city{min-height:44px;min-width:0;width:auto;padding:5px 14px 5px 5px;border-radius:999px;gap:9px}
+    .ct-city-pick .ct-city .ct-city-mark{width:34px;height:34px;border-radius:999px;font-size:calc(11.5px * var(--text-scale))}
+    .ct-city-pick .ct-city strong{font-size:calc(14px * var(--text-scale));line-height:1.15}
+    .ct-city-pick .ct-city span{font-size:calc(11px * var(--text-scale));line-height:1.2}
+    @media(max-width:700px){.ct-city-pick .ct-city{width:auto}.ct-city-pick .ct-city .ct-city-sub{display:none}}
     /* minuti in tempo reale: numero grande, «min» piccolo */
     .ct-time .ct-num{font-size:1.08em;letter-spacing:-.03em}
     .ct-time .ct-unit{font-size:.66em;font-weight:750;margin-left:1px;letter-spacing:0}
@@ -944,7 +953,8 @@
 
       <div class="scope-switch" role="group" aria-label="Dove viaggi">
         <button type="button" class="scope-btn" data-scope="sar" aria-pressed="true">Sardegna</button>
-        <button type="button" class="scope-btn" data-scope="roma" aria-pressed="false">Roma</button>
+        <!-- «Continente»: valore interno ancora «roma» (tes:scope); la città si sceglie nella sezione -->
+        <button type="button" class="scope-btn" data-scope="roma" aria-pressed="false">Continente</button>
       </div>
 
       <div class="header-actions">
@@ -1311,12 +1321,16 @@
     <section class="view page-view" id="screen-continente" data-screen="continente" aria-labelledby="continenteHeading" hidden>
       <div class="wrap">
         <div class="page-title">
-          <p class="eyebrow">Roma · Viaggia in continente</p>
+          <p class="eyebrow">Viaggia in continente</p>
           <h1 id="continenteHeading">Muoviti in città, in tempo reale.</h1>
           <p>Fermate, attese e mezzi in servizio con i dati ufficiali del gestore. Il tempo reale compare solo quando il gestore invia una previsione.</p>
         </div>
 
         <section class="panel page-card ct-city-card" aria-labelledby="ctCityTitle">
+          <div class="ct-city-pick">
+            <p class="ct-city-label" id="ctCityLabel">Città</p>
+            <div class="ct-cities" id="ctCities" role="radiogroup" aria-labelledby="ctCityLabel"></div>
+          </div>
           <div class="ct-city-head">
             <div>
               <h2 id="ctCityTitle">Scegli la città</h2>
@@ -1328,7 +1342,6 @@
               <span class="ct-legend-item"><span class="ct-occ" data-level="2" aria-hidden="true"><i></i><i></i><i></i></span> affollamento (se fornito)</span>
             </div>
           </div>
-          <div class="ct-cities" id="ctCities" role="radiogroup" aria-label="Città"></div>
           <p class="ct-rt-status" id="ctRtStatus" role="status" aria-live="polite"></p>
         </section>
 

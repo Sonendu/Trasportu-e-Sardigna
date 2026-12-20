@@ -63,6 +63,7 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
 - Ogni nuova chiave locale o uso della posizione va riportato in privacy §2.4/§11 e
   cookie §2/§4 (`app/public/documenti-legali/pagine/`).
 - **Treni a Roma** (20/12): Trenitalia R/RV dell'area di Roma nell'indice `continente-roma`
+- **Torino e Milano** (20/12): città in `importer/continente.json` (+ `CITIES` in `continente-api.js` e nell'Edge, matrice del workflow `continente-index`). Torino = GTT GTFS + GTFS-RT (`percorsieorari.gtt.to.it/das_gtfsrt/*.aspx`, URL da Transitland Atlas) + Trenitalia; **licenza GTT: citare «GTT S.p.A. – Gruppo Torinese Trasporti» con link, VIETATO uso commerciale (pubblicità, servizi a pagamento) senza autorizzazione scritta**. Milano = ATM via Comune di Milano (CC BY 4.0), **nessun tempo reale aperto** → `realtime: false`, solo orari grigi. Opzioni città: `clean_names` (nomi fermate/destinazioni leggibili), `metro_prefix` («3»→«M3»). Studio delle altre città e licenze: doc di progetto `claude/STUDIO-nuove-citta-continente.md`; Napoli ANM = IODL 2.0 (Transitland), richieste di licenza inviate ad ANM e Trenord il 20/12.
   via `extra_feeds` (conversione GTFS di terzi del NeTEx NAP, CC BY 4.0 → attribuzione
   obbligatoria). Nessun tempo reale per i treni. Dettagli: `docs/CONTINENTE.md`.
 - **Suggerimenti tolleranti agli errori** (20/12): elenco vie/luoghi OSM in

@@ -78,3 +78,11 @@ npx supabase functions deploy continente --project-ref jayhcjuufgmtxrtpxwop
 - Test (20/12): GTFS di Roma finto + Trenitalia vero, Edge eseguita in Node: tabellone di Roma Termini con RV, LEO, R; viaggio Termini → Fiumicino = Leonardo Express ogni 15 min; Tiburtina → Frascati = RV + R. +60 KB all'indice.
 - Alternativa più robusta (da fare se la conversione di terzi smette di aggiornarsi): scaricare dal NAP il NeTEx Trenitalia del Lazio e convertirlo nel nostro workflow (lo script `generate.py` del progetto citato è CC BY 4.0).
 
+
+## Torino e Milano (20/12/2026)
+
+- **Torino**: GTT (metro M1, tram, bus urbani ed extraurbani, ferrovie GTT) dal GTFS `https://www.gtt.to.it/open_data/gtt_gtfs.zip` e tempo reale GTFS-RT (`trip_update.aspx`, `vehicle_position.aspx`, `alerts.aspx` su `percorsieorari.gtt.to.it/das_gtfsrt/`), più i treni regionali Trenitalia nel riquadro di Torino. Licenza GTT: attribuzione con link a gtt.to.it; niente uso commerciale senza autorizzazione scritta.
+- **Milano**: ATM (metro M1–M5, tram, bus) dal GTFS del Comune di Milano `https://dati.comune.milano.it/gtfs.zip` (CC BY 4.0, generato da AMAT, valido 2–4 settimane: serve il rinnovo notturno). Nessun tempo reale aperto: `realtime: false` nel frontend, solo orari programmati. Le linee S Trenord mancano (licenza chiesta a Trenord).
+- Opzioni nuove in `importer/continente.json`: `clean_names` (toglie «Fermata 252 - », sistema maiuscole/minuscole di fermate e destinazioni) e `metro_prefix` (metro con numero → «M3»).
+- Indici: Torino 7.120 fermate, 256 linee, 0,7 MB; Milano 4.913 fermate, 169 linee, 0,9 MB.
+- Elenchi vie/luoghi: `places-index` estrae Torino e Milano dall'estratto Geofabrik `nord-ovest`.

@@ -1,0 +1,71 @@
+name: places-index
+
+# Elenco di vie, località e luoghi (OpenStreetMap, via Overpass) per i
+# suggerimenti tolleranti agli errori dei campi Partenza/Destinazione.
+# Produce app/public/geo/<area>.json. Da main (a mano o ogni mese) li salva nel
+# repository e ripubblica il sito; sugli altri rami li lascia solo come artefatto.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # il 3 di ogni mese alle 02:40 UTC
+    - cron: "40 2 3 * *"
+  push:
+    branches-ignore: [main]
+    paths:
+      - importer/build_places_index.py
+      - .github/workflows/places-index.yml
+
+concurrency:
+  group: places-index
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Sardegna
+        run: python importer/build_places_index.py --area sardegna --min-items 20000
+
+      - name: Pausa (cortesia verso Overpass)
+        run: sleep 90
+
+      - name: Roma
+        run: python importer/build_places_index.py --area roma --min-items 10000
+
+      - name: Artefatto
+        uses: actions/upload-artifact@v4
+        with:
+          name: geo
+          path: app/public/geo/*.json
+          retention-days: 7
+
+      - name: Salva e ripubblica il sito (solo da main)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/public/geo/*.json
+          if git diff --cached --quiet; then
+            echo "Nessuna novità negli elenchi" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git commit -m "Elenchi vie e luoghi aggiornati da OpenStreetMap"
+          git push
+          # una push fatta con GITHUB_TOKEN non avvia altri workflow: si avvia a mano
+          gh workflow run deploy-site --ref main
+          echo "Elenchi aggiornati e sito ripubblicato" >> "$GITHUB_STEP_SUMMARY"

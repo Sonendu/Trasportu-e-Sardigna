@@ -60,6 +60,7 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
 - **Linee preferite**: Sardegna = `user_favorites` tipo `route` (già nello schema,
   serve account), stella nell'elenco e «Le tue linee»; Roma = `ct-favline-<città>`
   locale. Profilo raggruppa Fermate/Linee/Viaggi + «Roma · su questo dispositivo».
+- **Colori** (20/12): città con `colors {bg, fg}` in `CITIES` (stemmi: Roma amaranto/oro, Torino azzurro/oro, Milano rosso/bianco); colore a scelta dei preferiti in `app/src/favcolors.js` (`attachFavColor`, chiave locale `tes:favcolors`, solo sul dispositivo). Cambio città = ricarica sulla stessa scheda (`ct-tab-reload` in sessionStorage).
 - Ogni nuova chiave locale o uso della posizione va riportato in privacy §2.4/§11 e
   cookie §2/§4 (`app/public/documenti-legali/pagine/`).
 - **Treni a Roma** (20/12): Trenitalia R/RV dell'area di Roma nell'indice `continente-roma`

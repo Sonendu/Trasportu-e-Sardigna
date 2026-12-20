@@ -11,6 +11,7 @@ export const CITIES = [
     id: 'roma',
     name: 'Roma',
     region: 'Lazio',
+    colors: { bg: '#8a1538', fg: '#f6c344' }, // stemma di Roma: amaranto e oro
     operators: 'ATAC · Roma TPL · Metro',
     center: [41.8986, 12.4769],
     viewbox: '12.20,42.10,12.75,41.65', // lon sx, lat alto, lon dx, lat basso (indirizzi)
@@ -24,6 +25,7 @@ export const CITIES = [
     id: 'torino',
     name: 'Torino',
     region: 'Piemonte',
+    colors: { bg: '#1d4e9e', fg: '#f3c13a' }, // stemma di Torino: azzurro, toro d'oro
     operators: 'GTT · Metro · Trenitalia',
     center: [45.0703, 7.6869],
     viewbox: '7.50,45.17,7.82,44.97',
@@ -36,6 +38,7 @@ export const CITIES = [
     id: 'milano',
     name: 'Milano',
     region: 'Lombardia',
+    colors: { bg: '#c8102e', fg: '#ffffff' }, // stemma di Milano: croce rossa in campo bianco
     operators: 'ATM · Metro',
     center: [45.4642, 9.19],
     viewbox: '9.04,45.56,9.32,45.38',

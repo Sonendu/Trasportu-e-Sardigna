@@ -892,7 +892,24 @@
     .ct-city-pick .ct-city .ct-city-mark{width:34px;height:34px;border-radius:999px;font-size:calc(11.5px * var(--text-scale))}
     .ct-city-pick .ct-city strong{font-size:calc(14px * var(--text-scale));line-height:1.15}
     .ct-city-pick .ct-city span{font-size:calc(11px * var(--text-scale));line-height:1.2}
-    @media(max-width:700px){.ct-city-pick .ct-city{width:auto}.ct-city-pick .ct-city .ct-city-sub{display:none}}
+    @media(max-width:700px){.ct-city-pick .ct-city{width:auto;flex:0 0 auto}.ct-city-pick .ct-city .ct-city-sub{display:none}.ct-city-pick .ct-cities{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px;margin:-3px;scroll-snap-type:x proximity}.ct-city-pick .ct-cities::-webkit-scrollbar{display:none}.ct-city-pick .ct-city{scroll-snap-align:start}}
+    /* colori delle città dagli stemmi dei Comuni (--city-bg/--city-fg da CITIES) */
+    .ct-city .ct-city-mark{background:var(--city-bg,#8a1538);color:var(--city-fg,#f6c344);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+    .ct-city strong{color:var(--city-bg,var(--ink))}
+    .ct-city[aria-checked="true"]{border-color:var(--city-bg,var(--green-800));background:color-mix(in srgb,var(--city-bg,var(--green-800)) 9%,var(--surface));box-shadow:inset 0 0 0 1px var(--city-bg,var(--green-800))}
+    body.dark-mode .ct-city strong{color:var(--ink)}
+    /* colore a scelta dei preferiti (favcolors.js) */
+    .saved-card{position:relative;flex-wrap:wrap}
+    .saved-card.has-fav-color{border-color:color-mix(in srgb,var(--fav-color) 55%,var(--line));background:color-mix(in srgb,var(--fav-color) 10%,var(--surface));box-shadow:inset 5px 0 0 var(--fav-color)}
+    .saved-card.has-fav-color .stop-symbol{background:var(--fav-color);color:#fff}
+    .fav-color-btn{height:40px;width:40px;border:1px solid var(--line);border-radius:11px;background:var(--surface);display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+    .fav-color-dot{width:18px;height:18px;border-radius:999px;background:var(--fav-color,transparent);border:2px dashed var(--muted)}
+    .has-fav-color .fav-color-dot{border:2px solid rgba(0,0,0,.15)}
+    .fav-palette{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 2px}
+    .fav-palette[hidden]{display:none}
+    .fav-swatch{width:36px;height:36px;border-radius:999px;border:2px solid var(--surface);background:var(--swatch);box-shadow:0 0 0 1px var(--line);cursor:pointer}
+    .fav-swatch.is-none{background:repeating-linear-gradient(45deg,var(--surface) 0 5px,var(--sand-200) 5px 10px)}
+    .fav-swatch[aria-checked="true"]{box-shadow:0 0 0 3px var(--ink)}
     /* minuti in tempo reale: numero grande, «min» piccolo */
     .ct-time .ct-num{font-size:1.08em;letter-spacing:-.03em}
     .ct-time .ct-unit{font-size:.66em;font-weight:750;margin-left:1px;letter-spacing:0}

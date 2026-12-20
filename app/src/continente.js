@@ -193,6 +193,8 @@ export function initContinente({ announce } = {}) {
       b.setAttribute('aria-checked', String(c.id === st.city))
       const mark = el('span', 'ct-city-mark', c.name.slice(0, 2).toUpperCase())
       mark.setAttribute('aria-hidden', 'true')
+      // colori dello stemma del Comune
+      if (c.colors) { b.style.setProperty('--city-bg', c.colors.bg); b.style.setProperty('--city-fg', c.colors.fg) }
       const t = el('span')
       t.append(el('strong', '', c.name), el('span', 'ct-city-sub', `${c.region} · ${c.operators}`))
       b.append(mark, t)
@@ -1367,7 +1369,7 @@ export function initContinente({ announce } = {}) {
 
   return {
     // preferiti locali di Roma, per la pagina Profilo del sito
-    localFavorites() { return { stops: favorites(), lines: lineFavorites() } },
+    localFavorites() { return { city: st.city, cityName: cityCfg().name, stops: favorites(), lines: lineFavorites() } },
     openStop(f) { st.tab = 'stops'; selectStop(f, { quiet: true }) },
     openLine(id) { st.tab = 'lines'; openLine(id) },
     currentTab() { return st.tab },

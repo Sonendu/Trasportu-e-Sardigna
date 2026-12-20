@@ -955,6 +955,30 @@
       .ct-row .ct-times .ct-time:not(.first){font-size:calc(.8rem * var(--text-scale))}
     }
     @media(max-width:380px){.brand-mark{width:38px;height:38px}.scope-btn{font-size:calc(13px * var(--text-scale))}.header-actions .icon-button{width:42px;height:42px}}
+
+    /* ---------- Menu della linea: percorso / orari (20/12) ---------- */
+    .line-menu-dialog{width:min(100% - 24px,440px)}
+    .line-menu-dialog .modal-head h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .line-menu-body{padding:16px 18px 20px;display:grid;gap:10px}
+    .line-menu-opt{display:flex;align-items:center;gap:14px;text-align:left;width:100%;min-height:64px;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);cursor:pointer;font:inherit}
+    .line-menu-opt:hover,.line-menu-opt:focus-visible{border-color:var(--green-800);box-shadow:0 0 0 3px rgba(8,123,82,.15)}
+    .line-menu-opt svg{width:28px;height:28px;flex:0 0 auto;color:var(--green-800)}
+    .line-menu-opt span{display:grid;gap:2px}
+    .line-menu-opt strong{font-size:calc(1rem * var(--text-scale))}
+    .line-menu-opt small{color:var(--muted);font-size:calc(.8rem * var(--text-scale))}
+    @media(max-width:640px){.line-menu-dialog{margin:auto auto 0;width:100%;max-width:none}.line-menu-dialog .modal-card{border-radius:22px 22px 0 0}.line-menu-body{padding-bottom:calc(20px + env(safe-area-inset-bottom))}}
+    .line-mode-switch{display:flex;gap:6px;margin:12px 0 4px;padding:4px;border:1px solid var(--line);border-radius:999px;width:max-content;max-width:100%}
+    .line-mode-switch button{display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-weight:600;cursor:pointer}
+    .line-mode-switch button svg{width:18px;height:18px}
+    .line-mode-switch button[aria-pressed="true"]{background:var(--green-800);color:#fff}
+    [data-mode="times"] #lineMapWrap,[data-mode="times"] #lineStops,[data-mode="times"] .ct-line-layout,[data-mode="times"] .line-dir-note{display:none}
+    [data-mode="route"] #lineTimetable,[data-mode="route"] #ctLineTimetable{display:none}
+    .line-dir-note{margin:8px 0 0}
+    @media(max-width:880px){[data-mode="route"] .ct-line-layout{display:flex;flex-direction:column;align-items:stretch}[data-mode="route"] .ct-line-map-card{order:-1}[data-mode="route"] #ctLineMap,[data-mode="route"] #lineMap{height:min(58vh,460px)!important}}
+    .dir-arrow-icon{background:none;border:0}
+    .dir-arrow{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.35);transform:rotate(var(--a))}
+    .dir-arrow svg{width:13px;height:13px;fill:#fff;stroke:#fff;stroke-width:1.5;stroke-linejoin:round}
+    .dir-end-tip{font-weight:700;font-size:11px;padding:2px 6px}
 </style>
 </head>
 <body>
@@ -1268,22 +1292,23 @@
           <p id="lineSearchStatus" class="status-note" role="status" aria-live="polite">I risultati dipendono dalle linee presenti nei feed GTFS degli operatori.</p>
           <div id="lineResults" class="line-results"><div class="empty-state" style="grid-column:1/-1"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19V5m14 14V5M5 8h14M5 16h14"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/></svg></span><div><strong>Cerca una linea</strong><p>Puoi cercare per numero, nome o destinazione.</p></div></div></div>
         </section>
-        <section id="lineDetail" class="panel line-detail" aria-labelledby="lineDetailTitle" hidden>
+        <section id="lineDetail" class="panel line-detail" aria-labelledby="lineDetailTitle" data-mode="route" hidden>
           <div class="detail-header">
             <div><p class="eyebrow">Dettaglio linea</p><h2 id="lineDetailTitle" style="margin:0;font-size:calc(1.15rem * var(--text-scale))"></h2><p id="lineDetailSub" style="margin:4px 0 0;color:var(--muted);font-size:calc(.8rem * var(--text-scale))"></p></div>
             <button id="favoriteLine" class="btn btn-secondary" type="button">Salva linea</button>
           </div>
+          <div id="lineMode"></div>
           <div class="direction-tabs" id="directionTabs" role="group" aria-label="Direzione della linea"></div>
           <section id="lineTimetable" class="tt-box" aria-label="Orari di partenza della linea" hidden></section>
-          <div id="lineStops" class="line-stops"></div>
-          <div id="lineMapWrap" class="panel map-card" style="margin-top:14px">
+          <div id="lineMapWrap" class="panel map-card" style="margin-top:14px;margin-bottom:14px">
             <div class="map-head">
               <div><h3>Tracciato della linea</h3><div id="lineMapMeta" class="map-meta">Seleziona una direzione</div></div>
               <button class="refresh-button" id="lineMapFit" type="button">Adatta mappa</button>
             </div>
-            <div id="lineMap" class="map-canvas" style="height:270px" role="application" aria-label="Mappa del tracciato della linea; l'elenco fermate è disponibile in testo sopra."></div>
-            <div id="lineMapFallback" class="map-fallback" hidden>La mappa non è disponibile. La sequenza delle fermate resta consultabile sopra.</div>
+            <div id="lineMap" class="map-canvas" style="height:270px" role="application" aria-label="Mappa del tracciato della linea; l'elenco fermate è disponibile in testo sotto."></div>
+            <div id="lineMapFallback" class="map-fallback" hidden>La mappa non è disponibile. La sequenza delle fermate resta consultabile sotto.</div>
           </div>
+          <div id="lineStops" class="line-stops"></div>
         </section>
       </div>
     </section>
@@ -1498,13 +1523,15 @@
             <div id="ctLineFavs" class="fav-lines" hidden><h3 class="fav-lines-title">Le tue linee</h3><div class="fav-lines-list" id="ctLineFavsList"></div></div>
             <div class="ct-line-grid" id="ctLineGrid" aria-live="polite"></div>
           </section>
-          <section class="panel page-card ct-line-detail" id="ctLineDetail" aria-labelledby="ctLineTitle" hidden>
+          <section class="panel page-card ct-line-detail" id="ctLineDetail" aria-labelledby="ctLineTitle" data-mode="route" hidden>
             <div class="board-heading">
               <div><h2 id="ctLineTitle">Linea</h2><p id="ctLineSub"></p></div>
               <div class="board-actions"><button type="button" class="refresh-button" id="ctLineFav" aria-pressed="false">Salva linea</button><button type="button" class="refresh-button" id="ctLineRefresh">Aggiorna</button></div>
             </div>
+            <div id="ctLineMode"></div>
             <div class="ct-seg ct-dir" id="ctLineDirs" role="group" aria-label="Direzione"></div>
             <div id="ctLineAlerts"></div>
+            <p id="ctLineDirNote" class="ct-meta line-dir-note"></p>
             <section id="ctLineTimetable" class="tt-box" aria-label="Orari di partenza della linea" hidden></section>
             <div class="ct-line-layout">
               <ol class="ct-line-stops" id="ctLineStops"></ol>

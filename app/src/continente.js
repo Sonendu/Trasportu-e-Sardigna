@@ -7,6 +7,7 @@ import { enhanceMap, savedView } from './maptools.js'
 import { CITIES, continenteApi as api } from './continente-api.js'
 import { getPosition, explainGeoError } from './geo.js'
 import { mountTimetable, romeToday } from './timetable.js'
+import { askLineView, mountModeSwitch, addDirectionArrows } from './linemenu.js'
 
 const $id = (id) => document.getElementById(id)
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false
@@ -168,6 +169,7 @@ export function initContinente({ announce } = {}) {
     sort: store.get('ct-sort', 'line'),
     stopsList: [],
     lines: null,
+    lineMode: 'route',
     line: null,
     lineDir: 0,
     trip: null,
@@ -1100,7 +1102,7 @@ export function initContinente({ announce } = {}) {
       const b = el('button', 'fav-line-chip')
       b.type = 'button'
       b.append(lineBadge(f), el('span', '', f.long || modeName(f.mode)))
-      b.addEventListener('click', () => openLine(f.id))
+      b.addEventListener('click', () => chooseLine(f.id, f))
       box.append(b)
     }
     const btn = $id('ctLineFav')
@@ -1151,16 +1153,31 @@ export function initContinente({ announce } = {}) {
       b.append(lineBadge(l))
       // treni: tante relazioni con la stessa sigla (R, RV) → riga con la relazione scritta
       if (l.mode === 'treno') { b.classList.add('ct-train'); b.append(el('span', '', l.long || '')) }
-      b.addEventListener('click', () => openLine(l.id))
+      b.addEventListener('click', () => chooseLine(l.id, l))
       grid.append(b)
     }
   }
   lineInput.addEventListener('input', renderLineGrid)
   root.querySelectorAll('input[name="ctMode"]').forEach((i) => i.addEventListener('change', renderLineGrid))
 
+  // tocco su una linea → menu «Mostra percorso» / «Orari di partenza»
+  async function chooseLine(id, info) {
+    const l = info || (st.lines || []).find((x) => x.id === id) || lineFavorites().find((x) => x.id === id) || { id, short: '' }
+    const mode = await askLineView({ title: `${modeName(l.mode)} ${l.short || ''}`.trim(), sub: l.long || 'Cosa vuoi vedere?', badge: l.short ? lineBadge(l) : null })
+    if (!mode) return
+    st.lineMode = mode
+    openLine(id)
+  }
+  function setLineMode(mode) {
+    st.lineMode = mode
+    $id('ctLineDetail').dataset.mode = mode
+    mountModeSwitch($id('ctLineMode'), mode, (k) => { setLineMode(k); if (st.line) renderLine(true) })
+  }
+
   async function openLine(id, silent = false) {
     const detail = $id('ctLineDetail')
     detail.hidden = false
+    setLineMode(st.lineMode)
     if (!silent) {
       $id('ctLineTitle').textContent = 'Carico la linea…'
       if (st.line?.route?.id !== id) st.lineDir = 0
@@ -1203,7 +1220,9 @@ export function initContinente({ announce } = {}) {
     // orario della linea: si rimonta solo cambiando linea o direzione (non all'aggiornamento live)
     const ttKey = `${r.id}:${dir?.direction}`
     const ttBox = $id('ctLineTimetable')
-    if (dir && st.ttKey !== ttKey) {
+    const times = st.lineMode === 'times'
+    if (!times) { st.ttKey = null; ttBox.hidden = true }
+    if (times && dir && st.ttKey !== ttKey) {
       st.ttKey = ttKey
       ttBox.hidden = false
       const now = romeToday()
@@ -1215,7 +1234,10 @@ export function initContinente({ announce } = {}) {
         load: async (stopId, date) => (await api.timetable(st.city, r.id, dir.direction, stopId, date)).departures,
       })
     }
+    if (times) return
     const color = r.color || ({ tram: '#d96d0e', metro: '#b11c2e' }[r.mode] || '#1c4f9c')
+    const first = dir?.stops?.[0], last = dir?.stops?.[dir.stops.length - 1]
+    $id('ctLineDirNote').textContent = dir ? `Verso ${dir.headsign}${first ? ` · parte da ${first.name}` : ''} · ${dir.stops.length} fermate. Le frecce sulla mappa indicano il senso di marcia.` : ''
     const list = $id('ctLineStops')
     list.style.setProperty('--line-color', color)
     list.replaceChildren()
@@ -1245,9 +1267,12 @@ export function initContinente({ announce } = {}) {
     clearLayers(map, 'line')
     const pts = (dir?.stops || []).map((s) => [s.lat, s.lon])
     if (pts.length) {
+      map.invalidateSize()
       st.layers.line.push(L.polyline(pts, { color, weight: 5, opacity: .75 }).addTo(map))
+      st.layers.line.push(...addDirectionArrows(map, pts, color))
       for (const s of dir.stops) {
         const m = L.marker([s.lat, s.lon], { icon: stopIcon(color), title: s.name }).addTo(map)
+        if (s === first || s === last) m.bindTooltip(s === first ? 'Partenza' : 'Capolinea', { permanent: true, direction: 'top', offset: [0, -6], className: 'dir-end-tip' })
         m.bindPopup(`<strong>${esc(s.name)}</strong>${s.code ? `<br>Palina ${esc(s.code)}` : ''}`)
         m.on('click', () => selectStop(s))
         st.layers.line.push(m)
@@ -1393,7 +1418,7 @@ export function initContinente({ announce } = {}) {
     // preferiti locali di Roma, per la pagina Profilo del sito
     localFavorites() { return { city: st.city, cityName: cityCfg().name, stops: favorites(), lines: lineFavorites() } },
     openStop(f) { st.tab = 'stops'; selectStop(f, { quiet: true }) },
-    openLine(id) { st.tab = 'lines'; openLine(id) },
+    openLine(id, info) { st.tab = 'lines'; chooseLine(id, info) },
     currentTab() { return st.tab },
     // scheda scelta dal menu del sito (interruttore Sardegna/Continente)
     tab(name) {

@@ -30,21 +30,25 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+ENDPOINTS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+]
 
+# elenco dei comuni dell'area (una richiesta leggera)
 AREAS = {
     # Regione Sardegna (ISO 3166-2 IT-88)
     "sardegna": 'area["ISO3166-2"="IT-88"]["admin_level"="4"]->.reg;'
-                'rel(area.reg)["boundary"="administrative"]["admin_level"="8"]->.comuni;',
-    # Roma e comuni vicini (stesso riquadro dei treni regionali dell'indice di Roma)
-    "roma": 'rel["boundary"="administrative"]["admin_level"="8"](41.60,12.10,42.30,13.00)->.comuni;',
+                'rel(area.reg)["boundary"="administrative"]["admin_level"="8"];out ids tags;',
+    # Roma e comuni vicini
+    "roma": 'rel["boundary"="administrative"]["admin_level"="8"](41.70,12.20,42.12,12.85);out ids tags;',
 }
 
+# contenuto di un comune (area.ca): una richiesta per comune, così Overpass
+# risponde in pochi secondi invece di andare in timeout su una regione intera
 BODY = """
-foreach.comuni->.c(
-  .c out tags;
-  .c map_to_area->.ca;
-  way["highway"]["name"]["highway"!~"^(motorway|motorway_link|trunk_link|primary_link|secondary_link|proposed|construction|platform|elevator|corridor|bus_stop|raceway|abandoned)$"](area.ca);
+way["highway"]["name"]["highway"!~"^(motorway|motorway_link|trunk_link|primary_link|secondary_link|proposed|construction|platform|elevator|corridor|bus_stop|raceway|abandoned)$"](area.ca);
   out center tags qt;
   (
     node["place"~"^(city|town|village|hamlet|suburb|quarter|neighbourhood|locality|isolated_dwelling|square|island)$"]["name"](area.ca);
@@ -59,7 +63,6 @@ foreach.comuni->.c(
     nwr["building"~"^(cathedral|church|basilica)$"]["name"](area.ca);
   );
   out center tags qt;
-);
 """
 
 CATS = [
@@ -99,21 +102,54 @@ def norm(value):
     return " ".join("".join(out).split())
 
 
-def fetch(query):
+def fetch(query, tries=6, timeout=180, quiet=False):
     data = urllib.parse.urlencode({"data": query}).encode()
     last = None
-    for attempt in range(4):
+    for attempt in range(tries):
         url = ENDPOINTS[attempt % len(ENDPOINTS)]
         try:
-            log(f"Overpass: {url} (tentativo {attempt + 1})")
-            req = urllib.request.Request(url, data=data, headers={"User-Agent": "trasportuesardigna.it (indice luoghi)"})
-            with urllib.request.urlopen(req, timeout=1300) as res:
-                return json.loads(res.read())
+            if not quiet or attempt:
+                log(f"Overpass: {url} (tentativo {attempt + 1})")
+            req = urllib.request.Request(url, data=data, headers={
+                "User-Agent": "trasportuesardigna.it/1.0 (indice luoghi; bentuesonu@gmail.com)",
+                "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=timeout) as res:
+                body = res.read()
+            try:
+                return json.loads(body)
+            except ValueError:
+                raise RuntimeError(f"risposta non JSON: {body[:160]!r}")
         except Exception as exc:  # rete o sovraccarico: si riprova con pazienza
             last = exc
             log(f"  errore: {exc}")
-            time.sleep(60 * (attempt + 1))
-    raise SystemExit(f"Overpass non disponibile: {last}")
+            time.sleep(min(120, 15 * (attempt + 1)))
+    raise RuntimeError(f"Overpass non disponibile: {last}")
+
+
+def fetch_area(area):
+    comuni = fetch(f"[out:json][timeout:120];{AREAS[area]}", timeout=200).get("elements", [])
+    comuni = [c for c in comuni if c.get("type") == "relation"]
+    log(f"comuni da scaricare: {len(comuni)}")
+    elements, failed = [], []
+    for n, c in enumerate(comuni, 1):
+        name = (c.get("tags") or {}).get("name", c["id"])
+        q = f"[out:json][timeout:90];area(id:{3600000000 + c['id']})->.ca;{BODY}"
+        try:
+            part = fetch(q, tries=4, timeout=120, quiet=True).get("elements", [])
+        except RuntimeError as exc:
+            log(f"  {name}: saltato ({exc})")
+            failed.append(name)
+            continue
+        elements.append({"type": "relation", "id": c["id"], "tags": c.get("tags") or {}})
+        elements.extend(part)
+        if n % 25 == 0 or n == len(comuni):
+            log(f"  {n}/{len(comuni)} comuni · ultimo: {name} ({len(part)} elementi)")
+        time.sleep(1.2)
+    if failed:
+        log(f"ATTENZIONE: comuni non scaricati ({len(failed)}): {', '.join(map(str, failed[:30]))}")
+    if len(failed) > max(3, len(comuni) // 20):
+        raise SystemExit("Troppi comuni non scaricati: non sovrascrivo l'elenco")
+    return elements
 
 
 def center(el):
@@ -206,10 +242,10 @@ def main():
     ap.add_argument("--min-items", type=int, default=0, help="errore se gli elementi sono meno di così")
     args = ap.parse_args()
     if args.from_json:
-        data = json.loads(Path(args.from_json).read_text(encoding="utf-8"))
+        elements = json.loads(Path(args.from_json).read_text(encoding="utf-8")).get("elements", [])
     else:
-        data = fetch(f"[out:json][timeout:1200][maxsize:2000000000];{AREAS[args.area]}{BODY}")
-    out_data = build(args.area, data.get("elements", []))
+        elements = fetch_area(args.area)
+    out_data = build(args.area, elements)
     counts = {k: sum(1 for it in out_data["items"] if it[1] == k) for k in range(4)}
     log(f"comuni: {len(out_data['towns'])} · città {counts[0]} · frazioni {counts[1]} · vie {counts[2]} · luoghi {counts[3]}")
     if len(out_data["items"]) < args.min_items:

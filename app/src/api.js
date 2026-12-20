@@ -10,6 +10,7 @@
 // Nessun dato viene simulato: il tempo reale appare solo se trip_updates
 // contiene aggiornamenti recenti di una fonte GTFS-RT valida.
 
+import { searchPlaceIndex } from './placeindex.js'
 import { SUPABASE_URL, REST_BASE, FUNCTIONS_BASE, ANON_KEY } from './config.js'
 
 const AUTH_BASE = `${SUPABASE_URL}/auth/v1`
@@ -331,6 +332,15 @@ async function searchAllStops(term, limit, operators = null) {
     if (!Array.isArray(dbRows)) dbRows = []
     if (hasFilter) dbRows = dbRows.filter((row) => matchesOperators(row, operators))
   }
+  // nomi scritti con errori: ricerca tollerante (RPC search_stops_fuzzy, se presente)
+  if (dbRows.length < 3 && String(term).trim().length >= 4) {
+    try {
+      const fuzzy = await rpc('search_stops_fuzzy', hasFilter
+        ? { p_term: term, p_limit: limit, p_operators: operators }
+        : { p_term: term, p_limit: limit })
+      if (Array.isArray(fuzzy)) dbRows = [...dbRows, ...fuzzy.filter((f) => !dbRows.some((r) => r.id === f.id))]
+    } catch { /* funzione non ancora nel database: si resta alla ricerca esatta */ }
+  }
   const wantCtm = matchesOperators({ operator_code: 'ctm' }, operators)
   const ctmPromise =
     wantCtm
@@ -568,14 +578,69 @@ function fetchGeoTerm(term, key) {
   return run()
 }
 
+// Suggerimenti dall'elenco locale di vie e luoghi (placeindex.js): tollerano gli
+// errori di battitura e completano mentre si scrive. Con il numero civico si
+// chiede a Nominatim solo il punto esatto, col nome della via già corretto
+// (una richiesta, nella stessa coda e con lo stesso limite di 1 al secondo).
+// Restituisce null se l'elenco non è disponibile (si usa il percorso classico).
+let localRefineSeq = 0
+async function localGeo(area, term, nominatimParams = {}) {
+  const house = splitHouseNumber(term)
+  const q = house ? `${house.street}${house.town ? ` ${house.town}` : ''}` : term
+  let hits
+  try {
+    hits = await searchPlaceIndex(area, q, { limit: 6 })
+  } catch {
+    return null
+  }
+  const places = hits.map((h) => {
+    const onStreet = house && h.kind === 2
+    return {
+      kind: 'place',
+      label: onStreet ? `${h.name} ${house.number}` : h.name,
+      subtitle: `${onStreet ? 'Indirizzo' : h.kindLabel} · ${h.town}${onStreet ? ' · civico non in mappa, punto sulla via' : ''}`,
+      exact: !house,
+      town: h.town,
+      lat: h.lat,
+      lon: h.lon,
+      score: h.score,
+      source: 'openstreetmap',
+    }
+  })
+  if (house && hits[0]?.kind === 2) {
+    const seq = ++localRefineSeq
+    await new Promise((r) => setTimeout(r, 350)) // si aspetta che finisca di scrivere il civico
+    if (seq === localRefineSeq) {
+      try {
+        const rows = await nominatim({ q: `${hits[0].name} ${house.number}, ${hits[0].town}`, limit: '3', ...nominatimParams })
+        const row = rows.find((r) => r.address?.house_number && normTown(geoTown(r)).includes(normTown(hits[0].town)[0]))
+          || rows.find((r) => r.address?.house_number)
+        if (row) {
+          const exact = geoPlace(row, house.number)
+          places[0] = { ...places[0], label: exact.label, subtitle: `Indirizzo · ${hits[0].town}${exact.exact ? '' : ' · civico vicino'}`, exact: exact.exact, lat: exact.lat, lon: exact.lon }
+        }
+      } catch { /* resta il punto sulla via */ }
+    }
+  }
+  return places
+}
+
 // «Viaggia in continente»: indirizzi dentro il riquadro di una città (es. Roma).
 // Stessa coda/limite di Nominatim di geocodePlaces (max 1 richiesta/s, cache).
 const cityGeoCache = new Map()
-export async function geocodeInCity(term, viewbox) {
+export async function geocodeInCity(term, viewbox, area = null) {
   const key = `${viewbox}|${term.trim().toLowerCase()}`
-  if (term.trim().length < 4) return []
+  if (term.trim().length < 3) return []
   const cached = cityGeoCache.get(key)
   if (cached && Date.now() - cached.at < GEO_TTL_MS) return cached.places
+  if (area) {
+    const local = await localGeo(area, term, { viewbox, bounded: '1' })
+    if (local && local.length && local[0].score >= 0.55) {
+      const places = local.map((p) => ({ label: p.label, subtitle: p.subtitle, lat: p.lat, lon: p.lon }))
+      cityGeoCache.set(key, { at: Date.now(), places })
+      return places
+    }
+  }
   try {
     const house = splitHouseNumber(term)
     let rows = await nominatim({ q: house ? house.clean : term, viewbox, bounded: '1', limit: '6' })
@@ -600,7 +665,13 @@ async function geocodePlaces(term) {
   if (key.length < 3) return []
   const cached = geoCache.get(key)
   if (cached && Date.now() - cached.at < GEO_TTL_MS) return cached.places
-  return new Promise((resolve) => {
+  // prima l'elenco locale (istantaneo, tollera gli errori); Nominatim solo se qui non c'è
+  const local = await localGeo('sardegna', term)
+  if (local && local.length && local[0].score >= 0.55) {
+    geoCache.set(key, { at: Date.now(), places: local.slice(0, 6) })
+    return local.slice(0, 6)
+  }
+  const fromNominatim = await new Promise((resolve) => {
     // soppianta la richiesta precedente ancora in attesa: risolve con lista vuota
     if (geoQueued) geoQueued.resolve([])
     geoQueued = { term, key, resolve }
@@ -619,6 +690,8 @@ async function geocodePlaces(term) {
       }
     })()
   })
+  // niente da Nominatim: meglio i suggerimenti incerti dell'elenco che nessuno
+  return fromNominatim.length ? fromNominatim : (local || []).slice(0, 4)
 }
 
 // /api/suggest — suggerimenti per il pianificatore. Fermate e luoghi sono

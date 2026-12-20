@@ -65,8 +65,12 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
 - **Treni a Roma** (20/12): Trenitalia R/RV dell'area di Roma nell'indice `continente-roma`
   via `extra_feeds` (conversione GTFS di terzi del NeTEx NAP, CC BY 4.0 → attribuzione
   obbligatoria). Nessun tempo reale per i treni. Dettagli: `docs/CONTINENTE.md`.
+- **Suggerimenti tolleranti agli errori** (20/12): elenco vie/luoghi OSM in
+  `app/public/geo/*.json` (workflow mensile `places-index`), ricerca nel browser
+  (`placeindex.js`, `localGeo` in api.js) prima di Nominatim. Fermate Roma fuzzy nell'Edge;
+  Sardegna con RPC `search_stops_fuzzy` (migrazione). Guida: `docs/RICERCA_LUOGHI.md`.
 - Nominatim: cache/coda già conformi alla policy (max 1 req/s, viewbox
-  Sardegna): NON aggiungere chiamate fuori da `geocodePlaces` e `geocodeInCity` (stessa coda).
+  Sardegna): NON aggiungere chiamate fuori da `geocodePlaces`, `geocodeInCity` e `localGeo` (stessa coda).
 - Orari: Europe/Rome, mai troncare >24h (etichetta «+1»).
 - Preferiti richiedono account (`saveGuard`).
 

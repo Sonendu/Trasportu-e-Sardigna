@@ -54,5 +54,5 @@ export const continenteApi = {
   vehiclesInBounds: (city, bounds) => call(city, 'vehicles', { bbox: bboxOf(bounds) }),
   alerts: (city) => call(city, 'alerts'),
   plan: (city, from, to, time) => call(city, 'plan', { from: `${from.lat.toFixed(4)},${from.lon.toFixed(4)}`, to: `${to.lat.toFixed(4)},${to.lon.toFixed(4)}`, time }),
-  geocode: (city, term) => geocodeInCity(term, (CITIES.find((c) => c.id === city) || CITIES[0]).viewbox),
+  geocode: (city, term) => geocodeInCity(term, (CITIES.find((c) => c.id === city) || CITIES[0]).viewbox, city),
 }

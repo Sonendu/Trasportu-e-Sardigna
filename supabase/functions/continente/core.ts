@@ -417,8 +417,54 @@ export function searchStops(ix: CityIndex, q: string, limit = 15) {
     const score = name === nq ? 1 : name.startsWith(nq) ? 2 : (' ' + name).includes(' ' + words[0]) ? 3 : 4
     scored.push([score, s])
   }
-  scored.sort((a, b) => a[0] - b[0] || ix.stopSearch[a[1]].localeCompare(ix.stopSearch[b[1]]))
+  // pochi risultati: si cercano anche nomi scritti con errori («termni», «san pitro»)
+  if (scored.length < Math.min(limit, 5) && nq.length >= 3) {
+    const have = new Set(scored.map(([, s]) => s))
+    const last = words.length - 1
+    for (let s = 0; s < ix.stopName.length; s++) {
+      if (have.has(s)) continue
+      const toks = ix.stopSearch[s].split(' ')
+      let total = 0
+      const ok = words.every((w, i) => {
+        const max = w.length >= 8 ? 2 : w.length >= 4 ? 1 : 0
+        let best = 9
+        for (const t of toks) {
+          if (i === last && t.startsWith(w)) { best = 0; break }
+          if (!max) continue
+          const full = editDistance(w, t, max)
+          const pre = i === last && w.length >= 4 && t.length > w.length ? editDistance(w, t.slice(0, w.length), 1) : 9
+          const d = Math.min(full <= max ? full : 9, pre <= 1 ? pre : 9)
+          if (d < best) best = d
+        }
+        total += best
+        return best < 9
+      })
+      if (ok && total > 0) scored.push([5 + total, s])
+    }
+    scored.sort((a, b) => a[0] - b[0] || ix.stopSearch[a[1]].localeCompare(ix.stopSearch[b[1]]))
+  }
   return scored.slice(0, limit).map(([, s]) => stopJson(ix, s))
+}
+
+// distanza di Damerau-Levenshtein con uscita anticipata oltre «max»
+function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1
+  let prev2: number[] | null = null
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    let rowMin = i
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1)
+      cur[j] = v
+      if (v < rowMin) rowMin = v
+    }
+    if (rowMin > max) return max + 1
+    prev2 = prev
+    prev = cur
+  }
+  return prev[b.length]
 }
 
 function haversine(lat1: number, lon1: number, lat2: number, lon2: number) {

@@ -42,8 +42,9 @@ function compile(dict) {
     parts.forEach((p, i) => {
       if (i % 2) { re += '([\\s\\S]+?)'; order.push(Number(p)) } else { re += esc(p); if (p.trim().length > longest.length) longest = p.trim() }
     })
-    return { re: new RegExp(re + '$'), out, order, anchor: longest, weight: src.replace(/\{\d+\}/g, '').length }
-  }).filter((p) => p.anchor.length >= 2).sort((a, b) => b.weight - a.weight)
+    // prefisso fisso più lungo prima: «Orari della linea da {0}» batte «Orari della linea {0} da {1}»
+    return { re: new RegExp(re + '$'), out, order, anchor: longest, prefix: parts[0].length, weight: src.replace(/\{\d+\}/g, '').length }
+  }).filter((p) => p.anchor.length >= 2).sort((a, b) => b.prefix - a.prefix || b.weight - a.weight)
 }
 
 function viaPattern(core) {

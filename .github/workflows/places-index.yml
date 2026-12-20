@@ -71,6 +71,12 @@ jobs:
           done
           rm -f work/nordovest.osm.pbf
 
+      - name: Berlino
+        run: |
+          curl -fsSL -o work/berlin.osm.pbf https://download.geofabrik.de/europe/germany/berlin-latest.osm.pbf
+          osmium tags-filter work/berlin.osm.pbf w/highway nwr/place nwr/amenity nwr/tourism nwr/leisure nwr/natural nwr/aeroway nwr/railway nwr/shop nwr/historic nwr/building=cathedral,church,basilica r/boundary=administrative -o work/berlino-f.osm.pbf --overwrite
+          python importer/build_places_index.py --area berlino --pbf work/berlino-f.osm.pbf --min-items 15000
+
       - name: Artefatto
         uses: actions/upload-artifact@v4
         with:

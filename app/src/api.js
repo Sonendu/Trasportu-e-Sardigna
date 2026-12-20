@@ -632,13 +632,13 @@ async function localGeo(area, term, nominatimParams = {}) {
 // «Viaggia in continente»: indirizzi dentro il riquadro di una città (es. Roma).
 // Stessa coda/limite di Nominatim di geocodePlaces (max 1 richiesta/s, cache).
 const cityGeoCache = new Map()
-export async function geocodeInCity(term, viewbox, area = null) {
+export async function geocodeInCity(term, viewbox, area = null, country = 'it') {
   const key = `${viewbox}|${term.trim().toLowerCase()}`
   if (term.trim().length < 3) return []
   const cached = cityGeoCache.get(key)
   if (cached && Date.now() - cached.at < GEO_TTL_MS) return cached.places
   if (area) {
-    const local = await localGeo(area, term, { viewbox, bounded: '1' })
+    const local = await localGeo(area, term, { viewbox, bounded: '1', countrycodes: country })
     if (local && local.length && local[0].score >= 0.55) {
       const places = local.map((p) => ({ label: p.label, subtitle: p.subtitle, lat: p.lat, lon: p.lon }))
       cityGeoCache.set(key, { at: Date.now(), places })
@@ -647,8 +647,8 @@ export async function geocodeInCity(term, viewbox, area = null) {
   }
   try {
     const house = splitHouseNumber(term)
-    let rows = await nominatim({ q: house ? house.clean : term, viewbox, bounded: '1', limit: '6' })
-    if (house && !rows.length) rows = await nominatim({ q: house.streetOnly, viewbox, bounded: '1', limit: '6' })
+    let rows = await nominatim({ q: house ? house.clean : term, viewbox, bounded: '1', limit: '6', countrycodes: country })
+    if (house && !rows.length) rows = await nominatim({ q: house.streetOnly, viewbox, bounded: '1', limit: '6', countrycodes: country })
     if (house) rows = [...rows.filter((r) => r.address?.house_number), ...rows.filter((r) => !r.address?.house_number)]
     const places = rows.map((row) => {
       const p = geoPlace(row, house?.number || null)

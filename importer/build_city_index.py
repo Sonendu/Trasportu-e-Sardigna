@@ -186,6 +186,25 @@ def build(city, zip_path, today=None, extras=()):
         default_agency = next(iter(agencies.values()), "")
 
         feed_routes = {}  # feed aggiuntivo: route_id -> categoria (es. REG)
+        # feed principale ritagliato su un riquadro (es. Berlino dentro VBB Berlino-Brandeburgo):
+        # si tengono solo le linee con almeno una corsa che tocca 2 fermate nel riquadro
+        keep_routes = None
+        if not extra and city.get("bbox"):
+            b = city["bbox"]
+            inside = set()
+            for r in open_csv(zf, "stops.txt"):
+                try:
+                    if b[0] <= float(r["stop_lat"]) <= b[2] and b[1] <= float(r["stop_lon"]) <= b[3]:
+                        inside.add(r["stop_id"])
+                except (KeyError, ValueError):
+                    pass
+            hits = {}
+            for r in open_csv(zf, "stop_times.txt"):
+                if r["stop_id"] in inside:
+                    hits[r["trip_id"]] = hits.get(r["trip_id"], 0) + 1
+            keep_routes = {r["route_id"] for r in open_csv(zf, "trips.txt") if hits.get(r["trip_id"], 0) >= 2}
+            log(f"riquadro {b}: fermate {len(inside)}, linee tenute {len(keep_routes)}")
+            del hits
         for r in open_csv(zf, "routes.txt"):
             if extra:
                 cat = (r.get("route_short_name") or "").strip()
@@ -193,6 +212,8 @@ def build(city, zip_path, today=None, extras=()):
                     feed_routes[r["route_id"]] = cat
                 continue
             rid = r["route_id"]
+            if keep_routes is not None and rid not in keep_routes:
+                continue
             routes[rid] = len(r_id)
             r_id.append(S(rid))
             short = (r.get("route_short_name") or "").strip()
@@ -212,7 +233,7 @@ def build(city, zip_path, today=None, extras=()):
         # --- fermate ----------------------------------------------------------
         stops = {}
         all_names = {}  # feed aggiuntivo: anche le stazioni fuori area (capolinea)
-        bbox = extra.get("bbox") if extra else None
+        bbox = extra.get("bbox") if extra else city.get("bbox")
         for r in open_csv(zf, "stops.txt"):
             if extra:
                 all_names[r["stop_id"]] = nice_name(r.get("stop_name", ""))

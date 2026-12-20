@@ -325,7 +325,7 @@ const MODE: Record<number, string> = { 0: 'tram', 1: 'metro', 2: 'treno', 3: 'bu
 
 export function routeJson(ix: CityIndex, r: number) {
   const S = ix.strings, t = ix.routeType[r]
-  const mode = MODE[t] ?? (t >= 100 && t < 200 ? 'treno' : t >= 400 && t < 500 ? 'metro' : t >= 900 && t < 1000 ? 'tram' : t === 800 ? 'filobus' : 'bus')
+  const mode = MODE[t] ?? (t >= 100 && t < 200 ? 'treno' : t >= 400 && t < 500 ? 'metro' : t >= 900 && t < 1000 ? 'tram' : t === 800 ? 'filobus' : t >= 1000 && t < 1300 ? 'traghetto' : t === 1400 ? 'funicolare' : 'bus')
   return {
     id: S[ix.routeId[r]],
     short: S[ix.routeShort[r]] || S[ix.routeLong[r]],

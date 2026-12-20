@@ -1,5 +1,5 @@
 {
-  "_nota": "Città della sezione «Viaggia in continente». Unica fonte degli URL: build_city_index.py li copia nell'intestazione dell'indice e l'Edge Function «continente» li legge da lì. L'indice (orari compatti, fuori dal database) è ricostruito ogni notte dal workflow continente-index e pubblicato come asset della release GitHub «continente-<id>». URL verificati il 19/12/2026. Roma: treni regionali Trenitalia (R, RV) aggiunti da extra_feeds, solo stazioni nel riquadro bbox [lat min, lon min, lat max, lon max] (20/12/2026). Torino (GTT, con tempo reale; licenza GTT: attribuzione obbligatoria, niente uso commerciale senza autorizzazione) e Milano (ATM via Comune di Milano, CC BY 4.0, nessun tempo reale aperto) aggiunte il 20/12/2026; URL tempo reale di Torino da Transitland Atlas.",
+  "_nota": "Città della sezione «Viaggia in continente». Unica fonte degli URL: build_city_index.py li copia nell'intestazione dell'indice e l'Edge Function «continente» li legge da lì. L'indice (orari compatti, fuori dal database) è ricostruito ogni notte dal workflow continente-index e pubblicato come asset della release GitHub «continente-<id>». URL verificati il 19/12/2026. Roma: treni regionali Trenitalia (R, RV) aggiunti da extra_feeds, solo stazioni nel riquadro bbox [lat min, lon min, lat max, lon max] (20/12/2026). Torino (GTT, con tempo reale; licenza GTT: attribuzione obbligatoria, niente uso commerciale senza autorizzazione) e Milano (ATM via Comune di Milano, CC BY 4.0, nessun tempo reale aperto) aggiunte il 20/12/2026; URL tempo reale di Torino da Transitland Atlas. Berlino (VBB, CC BY 4.0, ritagliato sul riquadro bbox di Berlino; tempo reale GTFS-RT production.gtfsrt.vbb.de, CC BY 4.0) aggiunta il 20/12/2026.",
   "cities": [
     {
       "id": "roma",
@@ -117,6 +117,29 @@
       "license_url": "https://creativecommons.org/licenses/by/4.0/",
       "clean_names": true,
       "metro_prefix": "M"
+    },
+    {
+      "id": "berlino",
+      "name": "Berlino",
+      "region": "Germania",
+      "center": [
+        52.52,
+        13.405
+      ],
+      "operators": "BVG (U-Bahn, tram, bus) · S-Bahn · treni regionali (VBB)",
+      "static_url": "https://unternehmen.vbb.de/gtfs",
+      "bbox": [
+        52.33,
+        13.08,
+        52.68,
+        13.77
+      ],
+      "rt": {
+        "trip_updates": "https://production.gtfsrt.vbb.de/data"
+      },
+      "source_name": "VBB Verkehrsverbund Berlin-Brandenburg GmbH",
+      "source_page": "https://unternehmen.vbb.de/digitale-services/datensaetze/",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/"
     }
   ]
 }

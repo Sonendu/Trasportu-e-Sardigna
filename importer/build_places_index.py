@@ -48,7 +48,11 @@ AREAS = {
     # Torino e Milano: usati solo con --pbf (estratto Geofabrik nord-ovest)
     "torino": 'rel["boundary"="administrative"]["admin_level"="8"](44.95,7.50,45.20,7.85);out ids tags;',
     "milano": 'rel["boundary"="administrative"]["admin_level"="8"](45.35,9.00,45.60,9.35);out ids tags;',
+    # Berlino (solo --pbf): città-stato, il confine «comunale» è di livello 4
+    "berlino": 'rel["boundary"="administrative"]["admin_level"="4"]["name"="Berlin"];out ids tags;',
 }
+# livelli amministrativi usati come «comune» (di solito 8; Berlino è una città-stato)
+TOWN_LEVELS = {"berlino": {"4", "8"}}
 
 # contenuto di un comune (area.ca): una richiesta per comune, così Overpass
 # risponde in pochi secondi invece di andare in timeout su una regione intera
@@ -243,7 +247,8 @@ def build(area, elements):
 # Richiede pyosmium e shapely (pip install osmium shapely). Ritaglio dell'area:
 #   osmium extract -b <bbox> regione.osm.pbf -o area.osm.pbf
 BBOX = {"sardegna": (8.05, 38.80, 9.90, 41.35), "roma": (12.20, 41.70, 12.85, 42.12),
-        "torino": (7.50, 44.95, 7.85, 45.20), "milano": (9.00, 45.35, 9.35, 45.60)}
+        "torino": (7.50, 44.95, 7.85, 45.20), "milano": (9.00, 45.35, 9.35, 45.60),
+        "berlino": (13.08, 52.33, 13.77, 52.68)}
 POI_KEYS = ("amenity", "tourism", "leisure", "natural", "aeroway", "railway", "shop", "historic", "building")
 
 
@@ -295,7 +300,7 @@ def elements_from_pbf(path, area):
             feats.append(("way" if is_street else "poi", lat, lon, tags))
 
         def area(self, a):
-            if a.tags.get("boundary") == "administrative" and a.tags.get("admin_level") == "8" and not a.from_way():
+            if a.tags.get("boundary") == "administrative" and a.tags.get("admin_level") in TOWN_LEVELS.get(area, {"8"}) and not a.from_way():
                 try:
                     geom = wkb.loads(wkbf.create_multipolygon(a), hex=True)
                 except Exception as exc:
@@ -314,6 +319,8 @@ def elements_from_pbf(path, area):
         if not (minx <= lon <= maxx and miny <= lat <= maxy):
             continue
         hits = tree.query(Point(lon, lat), predicate="within")
+        if len(hits) > 1:  # confini annidati (es. stato e comune): il più piccolo
+            hits = sorted(hits, key=lambda h: comuni[int(h)][1].area)
         if len(hits) == 0:
             # sul bordo o in un buco della geometria: il comune più vicino entro ~1 km
             near = tree.query_nearest(Point(lon, lat), max_distance=0.01)

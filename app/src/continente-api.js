@@ -6,11 +6,16 @@ import { geocodeInCity } from './api.js'
 
 // Città disponibili. Per aggiungerne una: voce qui + importer/continente.json
 // + CITIES nell'Edge Function.
+// stati, nell'ordine in cui compaiono nella scelta della città
+const ITALIA = { id: 'it', name: 'Italia', flag: '🇮🇹' }
+const GERMANIA = { id: 'de', name: 'Germania', flag: '🇩🇪' }
+
 export const CITIES = [
   {
     id: 'roma',
     name: 'Roma',
     region: 'Lazio',
+    country: ITALIA,
     colors: { bg: '#8a1538', fg: '#f6c344' }, // stemma di Roma: amaranto e oro
     operators: 'ATAC · Roma TPL · Metro',
     center: [41.8986, 12.4769],
@@ -25,6 +30,7 @@ export const CITIES = [
     id: 'torino',
     name: 'Torino',
     region: 'Piemonte',
+    country: ITALIA,
     colors: { bg: '#1d4e9e', fg: '#f3c13a' }, // stemma di Torino: azzurro, toro d'oro
     operators: 'GTT · Metro · Trenitalia',
     center: [45.0703, 7.6869],
@@ -38,6 +44,7 @@ export const CITIES = [
     id: 'milano',
     name: 'Milano',
     region: 'Lombardia',
+    country: ITALIA,
     colors: { bg: '#c8102e', fg: '#ffffff' }, // stemma di Milano: croce rossa in campo bianco
     operators: 'ATM · Metro',
     center: [45.4642, 9.19],
@@ -47,6 +54,18 @@ export const CITIES = [
     realtime: false,
     source: { name: 'Comune di Milano – orari ATM (CC BY 4.0)', url: 'https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs' },
   },
+  {
+    id: 'berlino',
+    name: 'Berlino',
+    region: 'Berlino',
+    country: GERMANIA,
+    colors: { bg: '#1f1f1f', fg: '#ffffff' }, // stemma di Berlino: orso nero in campo bianco
+    operators: 'BVG · S-Bahn · VBB',
+    center: [52.52, 13.405],
+    viewbox: '13.08,52.68,13.77,52.33',
+    examples: { from: 'Es. La mia posizione, Alexanderplatz, Unter den Linden 1', to: 'Es. Brandenburger Tor, Hauptbahnhof, East Side Gallery', stop: 'Es. Alexanderplatz oppure Zoologischer Garten', line: 'Es. U2, S7, M10, 100' },
+    source: { name: 'VBB Verkehrsverbund Berlin-Brandenburg (CC BY 4.0)', url: 'https://unternehmen.vbb.de/digitale-services/datensaetze/' },
+  }
 ]
 
 const HEADERS = { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` }
@@ -83,5 +102,5 @@ export const continenteApi = {
   vehiclesInBounds: (city, bounds) => call(city, 'vehicles', { bbox: bboxOf(bounds) }),
   alerts: (city) => call(city, 'alerts'),
   plan: (city, from, to, time) => call(city, 'plan', { from: `${from.lat.toFixed(4)},${from.lon.toFixed(4)}`, to: `${to.lat.toFixed(4)},${to.lon.toFixed(4)}`, time }),
-  geocode: (city, term) => geocodeInCity(term, (CITIES.find((c) => c.id === city) || CITIES[0]).viewbox, city),
+  geocode: (city, term) => { const c = CITIES.find((x) => x.id === city) || CITIES[0]; return geocodeInCity(term, c.viewbox, city, c.country?.id || 'it') },
 }

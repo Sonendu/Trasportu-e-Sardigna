@@ -893,6 +893,14 @@
     .ct-city-pick .ct-city strong{font-size:calc(14px * var(--text-scale));line-height:1.15}
     .ct-city-pick .ct-city span{font-size:calc(11px * var(--text-scale));line-height:1.2}
     @media(max-width:700px){.ct-city-pick .ct-city{width:auto;flex:0 0 auto}.ct-city-pick .ct-city .ct-city-sub{display:none}.ct-city-pick .ct-cities{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px;margin:-3px;scroll-snap-type:x proximity}.ct-city-pick .ct-cities::-webkit-scrollbar{display:none}.ct-city-pick .ct-city{scroll-snap-align:start}}
+    /* città divise per stato */
+    .ct-city-pick{align-items:flex-start}
+    .ct-city-pick .ct-cities{display:flex;flex-direction:column;gap:10px;min-width:0}
+    .ct-country{display:flex;align-items:center;gap:10px;min-width:0}
+    .ct-country-name{flex:0 0 86px;display:flex;align-items:center;gap:6px;font-size:calc(12.5px * var(--text-scale));font-weight:750;color:var(--muted)}
+    .ct-flag{font-size:1.15em;line-height:1}
+    .ct-country-cities{display:flex;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 auto}
+    @media(max-width:700px){.ct-city-pick{flex-direction:column;gap:8px}.ct-country{flex-direction:column;align-items:stretch;gap:6px}.ct-country-name{flex:none}.ct-country-cities{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px;margin:-3px}.ct-country-cities::-webkit-scrollbar{display:none}.ct-city-pick .ct-cities{flex-wrap:nowrap;overflow:visible;padding:0;margin:0;width:100%}}
     /* colori delle città dagli stemmi dei Comuni (--city-bg/--city-fg da CITIES) */
     .ct-city .ct-city-mark{background:var(--city-bg,#8a1538);color:var(--city-fg,#f6c344);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
     .ct-city strong{color:var(--city-bg,var(--ink))}

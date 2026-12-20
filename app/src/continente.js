@@ -186,7 +186,29 @@ export function initContinente({ announce } = {}) {
   function renderCities() {
     const box = $id('ctCities')
     box.replaceChildren()
+    // città raggruppate per stato (ordine di CITIES)
+    const groups = []
     for (const c of CITIES) {
+      const id = c.country?.id || 'it'
+      let g = groups.find((x) => x.id === id)
+      if (!g) groups.push((g = { id, country: c.country || { name: 'Italia', flag: '🇮🇹' }, cities: [] }))
+      g.cities.push(c)
+    }
+    for (const g of groups) {
+      const row = el('div', 'ct-country')
+      row.setAttribute('role', 'group')
+      const name = el('span', 'ct-country-name')
+      name.id = `ctCountry-${g.id}`
+      name.append(el('span', 'ct-flag', g.country.flag || ''), document.createTextNode(g.country.name))
+      name.firstChild.setAttribute('aria-hidden', 'true')
+      row.setAttribute('aria-labelledby', name.id)
+      const pills = el('div', 'ct-country-cities')
+      row.append(name, pills)
+      box.append(row)
+      g.box = pills
+    }
+    for (const c of CITIES) {
+      const target = groups.find((x) => x.cities.includes(c)).box
       const b = el('button', 'ct-city')
       b.type = 'button'
       b.setAttribute('role', 'radio')
@@ -199,7 +221,7 @@ export function initContinente({ announce } = {}) {
       t.append(el('strong', '', c.name), el('span', 'ct-city-sub', `${c.region} · ${c.operators}`))
       b.append(mark, t)
       b.addEventListener('click', () => selectCity(c.id))
-      box.append(b)
+      target.append(b)
     }
     const soon = el('button', 'ct-city')
     soon.type = 'button'
@@ -212,7 +234,7 @@ export function initContinente({ announce } = {}) {
     mark.style.background = 'var(--sand-200)'
     mark.style.color = 'var(--muted)'
     soon.append(mark, t)
-    box.append(soon)
+    groups[groups.length - 1].box.append(soon)
   }
 
   function selectCity(id) {

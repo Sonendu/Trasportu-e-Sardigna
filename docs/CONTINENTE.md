@@ -86,3 +86,9 @@ npx supabase functions deploy continente --project-ref jayhcjuufgmtxrtpxwop
 - Opzioni nuove in `importer/continente.json`: `clean_names` (toglie «Fermata 252 - », sistema maiuscole/minuscole di fermate e destinazioni) e `metro_prefix` (metro con numero → «M3»).
 - Indici: Torino 7.120 fermate, 256 linee, 0,7 MB; Milano 4.913 fermate, 169 linee, 0,9 MB.
 - Elenchi vie/luoghi: `places-index` estrae Torino e Milano dall'estratto Geofabrik `nord-ovest`.
+
+## Berlino e città per stato (20/12/2026)
+
+- **Berlino**: GTFS VBB `https://unternehmen.vbb.de/gtfs` (tutta Berlino-Brandeburgo) ritagliato con `"bbox": [52.33, 13.08, 52.68, 13.77]`: il generatore tiene solo le fermate nel riquadro e le linee con almeno una corsa che vi tocca 2 fermate. Indice: 11.021 fermate, 507 linee, 1,1 MB. Tempo reale: GTFS-RT `https://production.gtfsrt.vbb.de/data` (solo previsioni, CC BY 4.0).
+- **Stati**: ogni città in `CITIES` ha `country` (`{ id, name, flag }`); la scelta della città mostra un gruppo per stato. Il codice `id` dello stato va a Nominatim come `countrycodes`.
+- **Da fare con chiavi**: Parigi (Île-de-France Mobilités, portale PRIM: GTFS con chiave nell'intestazione `Authorization`, tempo reale in SIRI Lite da adattare) e Barcellona (TMB: GTFS e tempo reale con `app_id`/`app_key` da developer.tmb.cat; FGC e Rodalies Renfe sono aperti CC BY 4.0).

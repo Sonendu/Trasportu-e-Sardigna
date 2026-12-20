@@ -60,6 +60,7 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
 - **Linee preferite**: Sardegna = `user_favorites` tipo `route` (già nello schema,
   serve account), stella nell'elenco e «Le tue linee»; Roma = `ct-favline-<città>`
   locale. Profilo raggruppa Fermate/Linee/Viaggi + «Roma · su questo dispositivo».
+- **Estero e stati** (20/12): `country` in `CITIES` (`ITALIA`, `GERMANIA`…), scelta città raggruppata per stato; `geocodeInCity(…, country)` passa `countrycodes`. **Berlino** = VBB GTFS (CC BY 4.0) ritagliato con `bbox` della città (opzione nuova del generatore: tiene solo le linee con corse nel riquadro) + GTFS-RT `production.gtfsrt.vbb.de/data`; elenco vie da Geofabrik `berlin` (confine di livello 4, `TOWN_LEVELS`). Parigi (PRIM IDFM) e Barcellona (TMB) richiedono chiavi gratuite: vanno nei GitHub Secrets, MAI in chat.
 - **Colori** (20/12): città con `colors {bg, fg}` in `CITIES` (stemmi: Roma amaranto/oro, Torino azzurro/oro, Milano rosso/bianco); colore a scelta dei preferiti in `app/src/favcolors.js` (`attachFavColor`, chiave locale `tes:favcolors`, solo sul dispositivo). Cambio città = ricarica sulla stessa scheda (`ct-tab-reload` in sessionStorage).
 - Ogni nuova chiave locale o uso della posizione va riportato in privacy §2.4/§11 e
   cookie §2/§4 (`app/public/documenti-legali/pagine/`).

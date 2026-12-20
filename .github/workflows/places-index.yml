@@ -67,8 +67,7 @@ jobs:
           path: app/public/geo/*.json
           retention-days: 7
 
-      - name: Salva e ripubblica il sito (solo da main)
-        if: github.ref == 'refs/heads/main'
+      - name: Salva gli elenchi nel branch (e ripubblica il sito da main)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -81,6 +80,10 @@ jobs:
           fi
           git commit -m "Elenchi vie e luoghi aggiornati da OpenStreetMap"
           git push
-          # una push fatta con GITHUB_TOKEN non avvia altri workflow: si avvia a mano
-          gh workflow run deploy-site --ref main
-          echo "Elenchi aggiornati e sito ripubblicato" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            # una push fatta con GITHUB_TOKEN non avvia altri workflow: si avvia a mano
+            gh workflow run deploy-site --ref main
+            echo "Elenchi aggiornati e sito ripubblicato" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Elenchi salvati nel branch ${GITHUB_REF_NAME}" >> "$GITHUB_STEP_SUMMARY"
+          fi

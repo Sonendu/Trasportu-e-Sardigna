@@ -238,7 +238,7 @@ export function initContinente({ announce } = {}) {
 
   async function loadMeta() {
     const c = cityCfg()
-    $id('ctSource').innerHTML = `Dati: <a href="${esc(c.source.url)}" target="_blank" rel="noopener">${esc(c.source.name)}</a> (open data). Il tempo reale è quello inviato dal gestore; senza previsione mostriamo l'orario programmato.`
+    $id('ctSource').innerHTML = `Dati: <a href="${esc(c.source.url)}" target="_blank" rel="noopener">${esc(c.source.name)}</a> (open data). ${c.realtime === false ? 'Per questa città sono disponibili solo gli orari programmati.' : "Il tempo reale è quello inviato dal gestore; senza previsione mostriamo l'orario programmato."}`
     try {
       st.meta = await api.meta(st.city)
       rtStatusText(st.meta.realtime)

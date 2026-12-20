@@ -1,5 +1,5 @@
 // «Viaggia in continente»: fermate, attese in tempo reale, linee, mappa dei
-// mezzi e avvisi per le città fuori dalla Sardegna (per ora Roma).
+// mezzi e avvisi per le città fuori dalla Sardegna (Roma, Torino, Milano).
 // Colori degli orari come Probus: verde = tempo reale, grigio = da orario.
 
 import L from 'leaflet'
@@ -229,7 +229,8 @@ export function initContinente({ announce } = {}) {
     const tu = rt?.trip_updates
     box.classList.toggle('is-live', !!tu?.available)
     let msg
-    if (tu?.available) msg = `Tempo reale attivo · dati del gestore aggiornati ${ago(tu.feed_timestamp)}`
+    if (cityCfg().realtime === false) msg = `A ${cityCfg().name} il gestore non pubblica dati aperti in tempo reale: mostriamo gli orari programmati`
+    else if (tu?.available) msg = `Tempo reale attivo · dati del gestore aggiornati ${ago(tu.feed_timestamp)}`
     else if (tu?.feed_timestamp) msg = `Tempo reale non aggiornato (ultimo dato ${ago(tu.feed_timestamp)}): mostriamo gli orari programmati`
     else msg = 'Tempo reale non disponibile in questo momento: mostriamo gli orari programmati'
     box.append(dot, document.createTextNode(msg))

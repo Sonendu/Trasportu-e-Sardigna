@@ -60,6 +60,17 @@ jobs:
           rm -f work/centro.osm.pbf
           python importer/build_places_index.py --area roma --pbf work/roma-f.osm.pbf --min-items 10000
 
+      - name: Torino e Milano
+        run: |
+          curl -fsSL -o work/nordovest.osm.pbf https://download.geofabrik.de/europe/italy/nord-ovest-latest.osm.pbf
+          for c in "torino 7.50,44.95,7.85,45.20 8000" "milano 9.00,45.35,9.35,45.60 10000"; do
+            set -- $c
+            osmium extract -s smart -S types=multipolygon,boundary -b $2 work/nordovest.osm.pbf -o work/$1.osm.pbf --overwrite
+            osmium tags-filter work/$1.osm.pbf w/highway nwr/place nwr/amenity nwr/tourism nwr/leisure nwr/natural nwr/aeroway nwr/railway nwr/shop nwr/historic nwr/building=cathedral,church,basilica r/boundary=administrative -o work/$1-f.osm.pbf --overwrite
+            python importer/build_places_index.py --area $1 --pbf work/$1-f.osm.pbf --min-items $3
+          done
+          rm -f work/nordovest.osm.pbf
+
       - name: Artefatto
         uses: actions/upload-artifact@v4
         with:

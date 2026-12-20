@@ -18,6 +18,28 @@ export const CITIES = [
     // treni regionali: attribuzione richiesta dalla licenza CC BY 4.0 (vale anche se il server non la restituisce)
     extraSources: [{ id: 'trenitalia', page: 'https://github.com/deryclem/trenitalia-gtfs', attribution: 'orari Trenitalia dal Punto di accesso nazionale, conversione GTFS di Clément Desouche (CC BY 4.0)' }],
   },
+  {
+    id: 'torino',
+    name: 'Torino',
+    region: 'Piemonte',
+    operators: 'GTT · Metro · Trenitalia',
+    center: [45.0703, 7.6869],
+    viewbox: '7.50,45.17,7.82,44.97',
+    // licenza GTT: citare la fonte con link a gtt.to.it; vietato l'uso commerciale senza autorizzazione scritta
+    source: { name: 'GTT S.p.A. – Gruppo Torinese Trasporti', url: 'https://www.gtt.to.it' },
+    extraSources: [{ id: 'trenitalia', page: 'https://github.com/deryclem/trenitalia-gtfs', attribution: 'orari Trenitalia dal Punto di accesso nazionale, conversione GTFS di Clément Desouche (CC BY 4.0)' }],
+  },
+  {
+    id: 'milano',
+    name: 'Milano',
+    region: 'Lombardia',
+    operators: 'ATM · Metro',
+    center: [45.4642, 9.19],
+    viewbox: '9.04,45.56,9.32,45.38',
+    // nessun tempo reale aperto: solo orari programmati (mai inventare il live)
+    realtime: false,
+    source: { name: 'Comune di Milano – orari ATM (CC BY 4.0)', url: 'https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs' },
+  },
 ]
 
 const HEADERS = { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` }

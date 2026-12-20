@@ -29,7 +29,7 @@ import {
 import type { CityIndex } from './core.ts'
 import { plan } from './router.ts'
 
-const CITIES = ['roma']
+const CITIES = ['roma', 'torino', 'milano']
 const INDEX_URL = (city: string) =>
   (Deno.env.get('CONTINENTE_INDEX_BASE') ??
     'https://github.com/Sonendu/Trasportu-e-Sardigna/releases/download/continente-{city}/{city}-index.bin.gz')

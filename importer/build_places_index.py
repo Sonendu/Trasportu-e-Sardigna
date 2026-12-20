@@ -45,6 +45,9 @@ AREAS = {
                 'rel(area.reg)["boundary"="administrative"]["admin_level"="8"];out ids tags;',
     # Roma e comuni vicini
     "roma": 'rel["boundary"="administrative"]["admin_level"="8"](41.70,12.20,42.12,12.85);out ids tags;',
+    # Torino e Milano: usati solo con --pbf (estratto Geofabrik nord-ovest)
+    "torino": 'rel["boundary"="administrative"]["admin_level"="8"](44.95,7.50,45.20,7.85);out ids tags;',
+    "milano": 'rel["boundary"="administrative"]["admin_level"="8"](45.35,9.00,45.60,9.35);out ids tags;',
 }
 
 # contenuto di un comune (area.ca): una richiesta per comune, così Overpass
@@ -239,7 +242,8 @@ def build(area, elements):
 # --- alternativa a Overpass: estratto Geofabrik (.osm.pbf) elaborato in locale ---
 # Richiede pyosmium e shapely (pip install osmium shapely). Ritaglio dell'area:
 #   osmium extract -b <bbox> regione.osm.pbf -o area.osm.pbf
-BBOX = {"sardegna": (8.05, 38.80, 9.90, 41.35), "roma": (12.20, 41.70, 12.85, 42.12)}
+BBOX = {"sardegna": (8.05, 38.80, 9.90, 41.35), "roma": (12.20, 41.70, 12.85, 42.12),
+        "torino": (7.50, 44.95, 7.85, 45.20), "milano": (9.00, 45.35, 9.35, 45.60)}
 POI_KEYS = ("amenity", "tourism", "leisure", "natural", "aeroway", "railway", "shop", "historic", "building")
 
 

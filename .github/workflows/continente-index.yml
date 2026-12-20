@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        city: [roma]
+        city: [roma, torino, milano]
 
     steps:
       - name: Checkout

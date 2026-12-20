@@ -1,5 +1,5 @@
 {
-  "_nota": "Città della sezione «Viaggia in continente». Unica fonte degli URL: build_city_index.py li copia nell'intestazione dell'indice e l'Edge Function «continente» li legge da lì. L'indice (orari compatti, fuori dal database) è ricostruito ogni notte dal workflow continente-index e pubblicato come asset della release GitHub «continente-<id>». URL verificati il 19/12/2026. Roma: treni regionali Trenitalia (R, RV) aggiunti da extra_feeds, solo stazioni nel riquadro bbox [lat min, lon min, lat max, lon max] (20/12/2026).",
+  "_nota": "Città della sezione «Viaggia in continente». Unica fonte degli URL: build_city_index.py li copia nell'intestazione dell'indice e l'Edge Function «continente» li legge da lì. L'indice (orari compatti, fuori dal database) è ricostruito ogni notte dal workflow continente-index e pubblicato come asset della release GitHub «continente-<id>». URL verificati il 19/12/2026. Roma: treni regionali Trenitalia (R, RV) aggiunti da extra_feeds, solo stazioni nel riquadro bbox [lat min, lon min, lat max, lon max] (20/12/2026). Torino (GTT, con tempo reale; licenza GTT: attribuzione obbligatoria, niente uso commerciale senza autorizzazione) e Milano (ATM via Comune di Milano, CC BY 4.0, nessun tempo reale aperto) aggiunte il 20/12/2026; URL tempo reale di Torino da Transitland Atlas.",
   "cities": [
     {
       "id": "roma",
@@ -55,6 +55,65 @@
           ]
         }
       ]
+    },
+    {
+      "id": "torino",
+      "name": "Torino",
+      "region": "Piemonte",
+      "center": [
+        45.0703,
+        7.6869
+      ],
+      "operators": "GTT (metro, tram, bus, ferrovie) · Trenitalia (regionali)",
+      "static_url": "https://www.gtt.to.it/open_data/gtt_gtfs.zip",
+      "rt": {
+        "trip_updates": "https://percorsieorari.gtt.to.it/das_gtfsrt/trip_update.aspx",
+        "vehicle_positions": "https://percorsieorari.gtt.to.it/das_gtfsrt/vehicle_position.aspx",
+        "alerts": "https://percorsieorari.gtt.to.it/das_gtfsrt/alerts.aspx"
+      },
+      "source_name": "GTT S.p.A. – Gruppo Torinese Trasporti",
+      "source_page": "https://www.gtt.to.it",
+      "license_url": "https://www.gtt.to.it/gtt_gtfs_license.html",
+      "extra_feeds": [
+        {
+          "id": "trenitalia",
+          "url": "https://github.com/deryclem/trenitalia-gtfs/raw/main/gtfs-trenitalia.zip",
+          "bbox": [
+            44.85,
+            7.4,
+            45.25,
+            7.95
+          ],
+          "categories": [
+            "REG",
+            "RV"
+          ],
+          "labels": {
+            "REG": "R",
+            "RV": "RV"
+          },
+          "agency": "Trenitalia",
+          "source_name": "Trenitalia (orari ufficiali NeTEx dal Punto di accesso nazionale; conversione GTFS di Clément Desouche)",
+          "source_page": "https://github.com/deryclem/trenitalia-gtfs",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/",
+          "attribution": "Orari Trenitalia S.p.A. pubblicati sul NAP italiano (CCISS / MIT), convertiti in GTFS da Clément Desouche, CC BY 4.0"
+        }
+      ]
+    },
+    {
+      "id": "milano",
+      "name": "Milano",
+      "region": "Lombardia",
+      "center": [
+        45.4642,
+        9.19
+      ],
+      "operators": "ATM (metro, tram, bus)",
+      "static_url": "https://dati.comune.milano.it/gtfs.zip",
+      "rt": {},
+      "source_name": "Comune di Milano (orari ATM, elaborazione AMAT)",
+      "source_page": "https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/"
     }
   ]
 }

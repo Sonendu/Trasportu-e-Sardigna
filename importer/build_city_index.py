@@ -24,6 +24,7 @@ import csv
 import gzip
 import io
 import json
+import re
 import struct
 import sys
 import urllib.request
@@ -129,6 +130,33 @@ def nice_name(value):
     return value
 
 
+ROMAN = re.compile(r"^(?=[ivxlc]+$)c{0,3}(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$")
+SMALL = {"di", "del", "della", "dei", "delle", "degli", "e", "in", "a", "da", "al", "alla", "sul", "per", "con"}
+
+
+def clean_stop_name(value):
+    """Nomi delle fermate leggibili per le città con "clean_names": tolto «Fermata 252 - »
+    (Torino), maiuscole/minuscole sistemate se il nome è tutto maiuscolo o tutto minuscolo
+    («duomo m1 m3» → «Duomo M1 M3», «PORTA NUOVA» → «Porta Nuova»)."""
+    v = re.sub(r"^\s*fermata\s+\d+\s*[-–]\s*", "", (value or "").strip(), flags=re.I)
+    if not v or (v.upper() != v and v.lower() != v):
+        return v
+    out = []
+    for i, w in enumerate(v.lower().split()):
+        if re.fullmatch(r"m\d|s\d{1,2}|fs|fnm|rfi|atm|gtt|sfm\d?", w) or ROMAN.match(w):
+            out.append(w.upper())
+        elif i and w in SMALL:
+            out.append(w)
+        else:
+            parts = []
+            for part in w.split("-"):
+                qs = part.split("'")
+                # «dell'innovazione» → «dell'Innovazione» (articolo eliso minuscolo dopo la prima parola)
+                parts.append("'".join(q if (j == 0 and len(qs) > 1 and i and q in {"dell", "dall", "nell", "sull", "all", "l", "d"}) else q[:1].upper() + q[1:] for j, q in enumerate(qs)))
+            out.append("-".join(parts))
+    return " ".join(out)
+
+
 def build(city, zip_path, today=None, extras=()):
     """extras: [(percorso_zip, cfg)] con cfg = voce di city["extra_feeds"]."""
     tz = ZoneInfo("Europe/Rome")
@@ -167,7 +195,10 @@ def build(city, zip_path, today=None, extras=()):
             rid = r["route_id"]
             routes[rid] = len(r_id)
             r_id.append(S(rid))
-            r_short.append(S(r.get("route_short_name", "")))
+            short = (r.get("route_short_name") or "").strip()
+            if city.get("metro_prefix") and int(r.get("route_type") or 3) == 1 and short.isdigit():
+                short = city["metro_prefix"] + short
+            r_short.append(S(short))
             r_long.append(S(r.get("route_long_name", "")))
             r_agency.append(S(agencies.get(r.get("agency_id", ""), default_agency)))
             try:
@@ -196,7 +227,8 @@ def build(city, zip_path, today=None, extras=()):
             stops[r["stop_id"]] = len(s_id)
             s_id.append(S(pfx + r["stop_id"] if not extra else f"{pfx}{r.get('stop_code') or r['stop_id']}"))
             s_code.append(S("" if extra else r.get("stop_code", "")))
-            s_name.append(S(nice_name(r.get("stop_name", "")) if extra else r.get("stop_name", "")))
+            raw_name = r.get("stop_name", "")
+            s_name.append(S(nice_name(raw_name) if extra else clean_stop_name(raw_name) if city.get("clean_names") else raw_name))
             s_lat.append(lat)
             s_lon.append(lon)
             try:

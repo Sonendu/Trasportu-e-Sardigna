@@ -98,7 +98,8 @@
           "license_url": "https://creativecommons.org/licenses/by/4.0/",
           "attribution": "Orari Trenitalia S.p.A. pubblicati sul NAP italiano (CCISS / MIT), convertiti in GTFS da Clément Desouche, CC BY 4.0"
         }
-      ]
+      ],
+      "clean_names": true
     },
     {
       "id": "milano",
@@ -113,7 +114,9 @@
       "rt": {},
       "source_name": "Comune di Milano (orari ATM, elaborazione AMAT)",
       "source_page": "https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs",
-      "license_url": "https://creativecommons.org/licenses/by/4.0/"
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "clean_names": true,
+      "metro_prefix": "M"
     }
   ]
 }

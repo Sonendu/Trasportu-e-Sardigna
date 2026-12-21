@@ -1047,6 +1047,16 @@
     @media(max-width:480px){.ct-line-all-hint{display:none}}
     .ct-line-all>.ct-line-grid{padding:0 14px 14px;margin-top:0}
     .ct-line-all>summary:focus-visible{outline:3px solid var(--green-800);outline-offset:2px;border-radius:var(--radius-md,16px)}
+
+    /* ---------- Ordine dei preferiti (21/12) ---------- */
+    .fav-sort-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:6px 0 10px;grid-column:1/-1;width:100%;flex-basis:100%}
+    .fav-sort-row label{margin:0;display:inline}
+    .fav-sort-row label{font-weight:700;font-size:calc(.82rem * var(--text-scale));color:var(--muted)}
+    .fav-sort{width:auto!important;flex:0 0 auto;min-height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;padding:0 8px}
+    .fav-sort-note{font-size:calc(.78rem * var(--text-scale));color:var(--muted);display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .fav-sort-pos{border:1px solid var(--line);background:var(--surface);color:var(--green-800);border-radius:999px;min-height:32px;padding:2px 10px;font:inherit;font-weight:700;cursor:pointer}
+    .fav-dist{display:block;color:var(--green-800);font-weight:700;font-size:calc(.74rem * var(--text-scale))}
+    .ct-chip .fav-dist,.fav-line-chip .fav-dist{display:inline;margin-left:6px}
 </style>
 </head>
 <body>

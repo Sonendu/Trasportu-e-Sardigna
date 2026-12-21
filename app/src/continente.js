@@ -8,6 +8,7 @@ import { CITIES, continenteApi as api } from './continente-api.js'
 import { getPosition, explainGeoError } from './geo.js'
 import { mountTimetable, romeToday } from './timetable.js'
 import { askLineView, mountModeSwitch, addDirectionArrows } from './linemenu.js'
+import { sortFavs, sortControl, points, distLabel, onFavSort } from './favsort.js'
 
 const $id = (id) => document.getElementById(id)
 const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false
@@ -480,14 +481,26 @@ export function initContinente({ announce, onTab } = {}) {
 
   // --- preferiti locali --------------------------------------------------------
   function favorites() { return store.get(favKey(), []) }
+  // punti dei preferiti per l'ordine «Più vicini» (caricati una volta se mancano)
+  function favPts(kind, f) {
+    if (kind === 'stop') return points(`ct:${st.city}:stop:${f.id}`, f.lat != null ? [[f.lat, f.lon]] : null, () => api.board(st.city, f.id, 1).then((d) => [[d.stop.lat, d.stop.lon]]))
+    return points(`ct:${st.city}:line:${f.id}`, null, () => api.line(st.city, f.id).then((d) => d.directions.flatMap((x) => x.stops.map((s) => [s.lat, s.lon]))))
+  }
+  const favRank = (list) => (f, i) => f.t ?? (list.length - i)
+  function sortRow(container, id) {
+    container.querySelector(':scope > .fav-sort-row')?.remove()
+    container.querySelector(':scope > h2, :scope > h3, :scope > .service-chips-label')?.after(sortControl(id))
+  }
   function renderFavorites() {
     const list = favorites()
     $id('ctSaved').hidden = !list.length
     const box = $id('ctSavedList')
     box.replaceChildren()
-    for (const f of list) {
+    if (list.length > 1) sortRow($id('ctSaved'), 'ctSavedSort')
+    for (const { item: f, dist } of sortFavs(list, { name: (x) => x.name, added: favRank(list), pts: (x) => favPts('stop', x) })) {
       const b = el('button', 'ct-chip', f.name)
       b.type = 'button'
+      if (dist != null) b.append(el('small', 'fav-dist', distLabel(dist)))
       if (f.code) b.title = `Palina ${f.code}`
       b.addEventListener('click', () => selectStop(f))
       box.append(b)
@@ -499,12 +512,14 @@ export function initContinente({ announce, onTab } = {}) {
     if (!st.stop) return
     let list = favorites()
     const has = list.some((f) => f.id === st.stop.id)
-    list = has ? list.filter((f) => f.id !== st.stop.id) : [{ id: st.stop.id, name: st.stop.name, code: st.stop.code }, ...list].slice(0, 12)
+    list = has ? list.filter((f) => f.id !== st.stop.id) : [{ id: st.stop.id, name: st.stop.name, code: st.stop.code, lat: st.stop.lat, lon: st.stop.lon, t: Date.now() }, ...list].slice(0, 12)
     store.set(favKey(), list)
     renderFavorites()
     favChanged()
     say(has ? 'Fermata rimossa dalle tue fermate.' : 'Fermata salvata nelle tue fermate.')
   })
+
+  onFavSort(() => { try { renderFavorites(); renderLineFavorites() } catch { /* sezione non pronta */ } })
 
   // --- tabellone --------------------------------------------------------------
   async function selectStop(s, opts = {}) {
@@ -1117,10 +1132,12 @@ export function initContinente({ announce, onTab } = {}) {
     $id('ctLineFavs').hidden = !list.length
     const box = $id('ctLineFavsList')
     box.replaceChildren()
-    for (const f of list) {
+    if (list.length > 1) sortRow($id('ctLineFavs'), 'ctLineFavSort')
+    for (const { item: f, dist } of sortFavs(list, { name: (x) => `${x.short} ${x.long || ''}`, added: favRank(list), pts: (x) => favPts('line', x) })) {
       const b = el('button', 'fav-line-chip')
       b.type = 'button'
       b.append(lineBadge(f), el('span', '', f.long || modeName(f.mode)))
+      if (dist != null) b.append(el('small', 'fav-dist', distLabel(dist)))
       b.addEventListener('click', () => chooseLine(f.id, f))
       box.append(b)
     }
@@ -1134,7 +1151,7 @@ export function initContinente({ announce, onTab } = {}) {
     const r = st.line.route
     let list = lineFavorites()
     const has = list.some((f) => f.id === r.id)
-    list = has ? list.filter((f) => f.id !== r.id) : [{ id: r.id, short: r.short, long: r.long || '', mode: r.mode, color: r.color || null, text_color: r.text_color || null }, ...list].slice(0, 20)
+    list = has ? list.filter((f) => f.id !== r.id) : [{ id: r.id, short: r.short, long: r.long || '', mode: r.mode, color: r.color || null, text_color: r.text_color || null, t: Date.now() }, ...list].slice(0, 20)
     store.set(favLineKey(), list)
     renderLineFavorites()
     favChanged()
@@ -1493,6 +1510,8 @@ export function initContinente({ announce, onTab } = {}) {
   return {
     // preferiti locali di Roma, per la pagina Profilo del sito
     localFavorites() { return { city: st.city, cityName: cityCfg().name, stops: favorites(), lines: lineFavorites() } },
+    favPts(kind, f) { return favPts(kind, f) },
+    favRank(kind) { return favRank(kind === 'stop' ? favorites() : lineFavorites()) },
     openStop(f) { st.tab = 'stops'; selectStop(f, { quiet: true }) },
     openLine(id, info) { st.tab = 'lines'; st.lineCtx = null; chooseLine(id, info) },
     currentTab() { return st.tab },

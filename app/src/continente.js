@@ -1019,6 +1019,10 @@ export function initContinente({ announce, onTab } = {}) {
     $id('ctPlanDetailTitle').textContent = `${clock(it.departure)} → ${clock(it.arrival)} · ${mins(it.duration_s)}`
     $id('ctPlanDetailSub').textContent = `${it.transfers === 0 ? 'Senza cambi' : `${it.transfers} ${it.transfers === 1 ? 'cambio' : 'cambi'}`} · a piedi ${Math.round(it.walk_m)} m${it.live ? ' · in verde gli orari in tempo reale' : ''}`
     const ol = $id('ctPlanLegs')
+    // l'aggiornamento automatico ridisegna le tappe: si tengono aperte le «Mostra le fermate» già aperte
+    const itKey = (it.legs || []).map((l) => `${l.mode}:${l.trip_id || ''}:${l.route?.id || ''}`).join('|')
+    const wasOpen = ol.dataset.key === itKey ? [...ol.querySelectorAll('details')].map((d) => d.open) : []
+    ol.dataset.key = itKey
     ol.replaceChildren()
     for (const l of it.legs) {
       const li = el('li', l.mode === 'walk' ? 'walk' : 'transit')
@@ -1064,6 +1068,7 @@ export function initContinente({ announce, onTab } = {}) {
           sl.append(it2)
         })
         dd.append(sl)
+        if (wasOpen[ol.querySelectorAll('details').length]) dd.open = true
         li.append(head, info, info2, lb, dd)
       }
       ol.append(li)

@@ -67,44 +67,32 @@ def extract_all():
                 strings.add(t)
 
     P().feed((APP / 'index.html').read_text())
-    for f in JS:
-        src = re.sub(r'^\s*//.*$', '', (APP / 'src' / f).read_text(), flags=re.M)
-        for m in re.finditer(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"", src):
-            s = m.group(1) if m.group(1) is not None else m.group(2)
-            s = s.replace("\\'", "'").replace('\\"', '"').replace('\\n', ' ')
-            for part in re.split(r'<[^>]*>', s):
-                t = norm(part)
-                if good(t) and '${' not in t:
-                    strings.add(t)
-        for m in re.finditer(r'`((?:[^`\\]|\\.)*)`', src, flags=re.S):
-            s, out, i, n = m.group(1), '', 0, 0
-            while i < len(s):
-                if s.startswith('${', i):
-                    j, d = i + 2, 1
-                    while j < len(s) and d:
-                        d += {'{': 1, '}': -1}.get(s[j], 0)
-                        j += 1
-                    for q in re.findall(r"'([^'\n]{3,})'", s[i + 2:j - 1]):
-                        if good(norm(q)) and '<' not in q:
-                            strings.add(norm(q))
-                    out += '{%d}' % n
-                    n += 1
-                    i = j
-                else:
-                    out += s[i]
-                    i += 1
-            for t in (norm(x) for x in re.split(r'<[^>]*>', out)):
-                stat = norm(re.sub(r'\{\d+\}', '', t))
-                if not t or not good(stat) or not re.search(r'[A-Za-zÀ-ÿ]{3,}', stat):
-                    continue
-                if '{' in t:
-                    k = iter(range(99))
-                    t = re.sub(r'\{\d+\}', lambda _: '{%d}' % next(k), t)
-                    if re.match(r'^[\w-]+\{\d\}[\w-]*$', t) or re.match(r'^(rotate|translate)', t):
-                        continue
-                    templates.add(t)
-                else:
-                    strings.add(t)
+    # JavaScript: letto con acorn (importer/i18n_extract.mjs), anche i template annidati
+    import subprocess
+    js = json.loads(subprocess.run(['node', str(ROOT / 'importer' / 'i18n_extract.mjs'), *[str(APP / 'src' / f) for f in JS]],
+                                   check=True, capture_output=True, text=True).stdout)
+    for raw in js['strings']:
+        for part in re.split(r'<[^>]*>', raw):
+            t = norm(part)
+            if good(t):
+                strings.add(t)
+    for raw in js['templates']:
+        for t in (norm(x) for x in re.split(r'<[^>]*>', raw)):
+            stat = norm(re.sub(r'\{\d+\}', '', t))
+            if not t or not good(stat) or not re.search(r'[A-Za-zÀ-ÿ]{3,}', stat):
+                continue
+            if '{' not in t:
+                strings.add(t)
+                continue
+            k = iter(range(99))
+            t = re.sub(r'\{\d+\}', lambda _: '{%d}' % next(k), t)
+            if re.match(r'^[\w-]+\{\d\}[\w-]*$', t) or re.match(r'^(rotate|translate)', t):
+                continue
+            templates.add(t)
+            core = t.strip(' ,·:;-')
+            if core != t and re.search(r'[A-Za-zÀ-ÿ]{3,}', re.sub(r'\{\d+\}', '', core)):
+                k = iter(range(99))
+                templates.add(re.sub(r'\{\d+\}', lambda _: '{%d}' % next(k), core) if '{' in core else core)
     return sorted(s for s in strings | templates if len(s) < 600)
 
 

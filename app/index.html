@@ -1031,6 +1031,9 @@
     .stop-seq-open:hover,.ct-leg-stop:hover{background:rgba(8,123,82,.08)}
     .stop-seq-open:focus-visible,.ct-leg-stop:focus-visible,.ct-leg-line:focus-visible{outline:3px solid var(--green-800);outline-offset:2px}
     .ct-leg-line{display:inline-flex;align-items:center;min-height:36px;margin:6px 0 2px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--green-800);font:inherit;font-weight:700;font-size:calc(.78rem * var(--text-scale));cursor:pointer}
+
+    /* ---------- Fermate: mappa sotto i risultati (21/12) ---------- */
+    .ct-layout>.ct-map-below{grid-column:1/-1;margin-top:0}
 </style>
 </head>
 <body>
@@ -1302,16 +1305,7 @@
             <div id="nearbyStops" class="nearby-list"><div class="empty-state"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><strong>Trova una fermata</strong><p>Usa la tua posizione oppure cerca il nome della fermata.</p></div></div></div>
           </section>
           <div>
-            <section class="panel map-card nearby-map-card" aria-labelledby="stopsMapTitle">
-              <div class="map-head">
-                <div><h2 id="stopsMapTitle">Mappa delle fermate</h2><div class="map-meta" id="stopsMapMeta">Fermate vicine e posizione</div></div>
-                <button type="button" class="refresh-button" id="stopsMapLocate">Centra posizione</button>
-              </div>
-              <div id="stopsMap" class="map-canvas" role="application" aria-label="Mappa delle fermate vicine. Le stesse fermate sono elencate in forma testuale."></div>
-              <div id="stopsMapFallback" class="map-fallback" hidden>Mappa non disponibile. L'elenco delle fermate vicine resta consultabile.</div>
-              <details class="map-alt"><summary>Descrizione testuale della mappa</summary><ol id="stopsMapDescription"><li>Le fermate trovate sono elencate nella colonna dedicata.</li></ol></details>
-            </section>
-            <section id="stopBoard" class="panel stop-board" aria-labelledby="boardTitle" style="margin-top:16px">
+            <section id="stopBoard" class="panel stop-board" aria-labelledby="boardTitle">
               <div class="board-heading">
                 <div><h2 id="boardTitle">Prossime partenze</h2><p id="boardSub">Seleziona una fermata per vedere le linee e gli orari.</p></div>
                 <div class="board-actions">
@@ -1322,6 +1316,15 @@
               <div id="departureList" class="departure-list"><div class="empty-state"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V7l8-4 8 4v13M8 20v-6h8v6"/></svg></span><div><strong>Nessuna fermata selezionata</strong><p>Quando scegli una fermata, qui trovi destinazioni e attese.</p></div></div></div>
               <p class="board-note" id="boardNote">In verde le previsioni in tempo reale, in grigio gli orari programmati.</p>
               <div id="departureLiveStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+            </section>
+            <section class="panel map-card nearby-map-card" style="margin-top:16px" aria-labelledby="stopsMapTitle">
+              <div class="map-head">
+                <div><h2 id="stopsMapTitle">Mappa delle fermate</h2><div class="map-meta" id="stopsMapMeta">Fermate vicine e posizione</div></div>
+                <button type="button" class="refresh-button" id="stopsMapLocate">Centra posizione</button>
+              </div>
+              <div id="stopsMap" class="map-canvas" role="application" aria-label="Mappa delle fermate vicine. Le stesse fermate sono elencate in forma testuale."></div>
+              <div id="stopsMapFallback" class="map-fallback" hidden>Mappa non disponibile. L'elenco delle fermate vicine resta consultabile.</div>
+              <details class="map-alt"><summary>Descrizione testuale della mappa</summary><ol id="stopsMapDescription"><li>Le fermate trovate sono elencate nella colonna dedicata.</li></ol></details>
             </section>
           </div>
         </div>
@@ -1520,10 +1523,6 @@
               <div id="ctStopList" class="nearby-list">
                 <div class="empty-state"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg></span><div><strong>Nessuna fermata selezionata</strong><p>Cerca una fermata o usa «Vicino a me».</p></div></div>
               </div>
-              <section class="panel map-card ct-mini-map" aria-labelledby="ctStopsMapTitle">
-                <div class="map-head"><div><h2 id="ctStopsMapTitle">Mappa</h2><div class="map-meta" id="ctStopsMapMeta">Fermate trovate</div></div></div>
-                <div id="ctStopsMap" class="map-canvas" role="application" aria-label="Mappa delle fermate trovate. Le stesse fermate sono elencate in forma testuale."></div>
-              </section>
             </section>
 
             <section id="ctBoard" class="panel stop-board ct-board" aria-labelledby="ctBoardTitle">
@@ -1550,6 +1549,10 @@
               </div>
               <p class="board-note" id="ctBoardNote"></p>
               <div id="ctLive" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+            </section>
+            <section class="panel map-card ct-mini-map ct-map-below" aria-labelledby="ctStopsMapTitle">
+              <div class="map-head"><div><h2 id="ctStopsMapTitle">Mappa</h2><div class="map-meta" id="ctStopsMapMeta">Fermate trovate</div></div></div>
+              <div id="ctStopsMap" class="map-canvas" role="application" aria-label="Mappa delle fermate trovate. Le stesse fermate sono elencate in forma testuale."></div>
             </section>
           </div>
         </div>

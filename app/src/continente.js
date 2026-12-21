@@ -1159,6 +1159,10 @@ export function initContinente({ announce, onTab } = {}) {
       return l.short.toLowerCase().startsWith(q) || l.long.toLowerCase().includes(q) || (q.startsWith('metro') && l.mode === 'metro')
     })
     if (!list.length) grid.append(el('p', 'ct-meta', 'Nessuna linea trovata.'))
+    // elenco a tendina: chiuso finché non lo si apre; se si scrive una linea si apre da solo coi risultati
+    const all = $id('ctLineAll')
+    $id('ctLineAllLabel').textContent = q ? `Linee trovate: ${list.length}` : `Tutte le linee (${list.length})`
+    if (q && !all.open) { all.open = true; all.dataset.auto = '1' } else if (!q && all.dataset.auto) { all.open = false; delete all.dataset.auto }
     for (const l of list) {
       const b = el('button')
       b.type = 'button'

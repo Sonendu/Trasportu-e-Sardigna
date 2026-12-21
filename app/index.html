@@ -1034,6 +1034,19 @@
 
     /* ---------- Fermate: mappa sotto i risultati (21/12) ---------- */
     .ct-layout>.ct-map-below{grid-column:1/-1;margin-top:0}
+
+    /* ---------- Linee: elenco completo a tendina (21/12) ---------- */
+    .ct-line-all{margin-top:14px;border:1px solid var(--line);border-radius:var(--radius-md,16px);background:var(--surface)}
+    .ct-line-all>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:10px 16px;cursor:pointer;font-weight:750;list-style:none}
+    .ct-line-all>summary::-webkit-details-marker{display:none}
+    .ct-line-all>summary::after{content:"";width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-left:auto;flex:0 0 auto;transition:transform .15s}
+    .ct-line-all[open]>summary::after{transform:rotate(-135deg)}
+    .ct-line-all-hint{color:var(--muted);font-weight:500;font-size:calc(.78rem * var(--text-scale))}
+    .ct-line-all[open] .ct-line-all-hint{display:none}
+    #ctLineAllLabel{white-space:nowrap}
+    @media(max-width:480px){.ct-line-all-hint{display:none}}
+    .ct-line-all>.ct-line-grid{padding:0 14px 14px;margin-top:0}
+    .ct-line-all>summary:focus-visible{outline:3px solid var(--green-800);outline-offset:2px;border-radius:var(--radius-md,16px)}
 </style>
 </head>
 <body>
@@ -1577,7 +1590,10 @@
               <label class="check-label"><input type="checkbox" name="ctMode" value="altro" checked> Altro</label>
             </div>
             <div id="ctLineFavs" class="fav-lines" hidden><h3 class="fav-lines-title">Le tue linee</h3><div class="fav-lines-list" id="ctLineFavsList"></div></div>
-            <div class="ct-line-grid" id="ctLineGrid" aria-live="polite"></div>
+            <details class="ct-line-all" id="ctLineAll">
+              <summary><span id="ctLineAllLabel">Tutte le linee</span><span class="ct-line-all-hint">Tocca per aprire l'elenco</span></summary>
+              <div class="ct-line-grid" id="ctLineGrid" aria-live="polite"></div>
+            </details>
           </section>
           <section class="panel page-card ct-line-detail" id="ctLineDetail" aria-labelledby="ctLineTitle" data-mode="route" hidden>
             <div class="board-heading">

@@ -54,7 +54,31 @@ function viaPattern(core) {
     if (!m) continue
     const vals = []
     p.order.forEach((n, i) => { vals[n] = m[i + 1] })
-    return p.out.replace(/\{(\d+)\}/g, (_, n) => { const v = vals[n] ?? ''; return exact.get(v.trim()) ?? v })
+    return p.out.replace(/\{(\d+)\}/g, (_, n) => fragment(vals[n] ?? ''))
+  }
+  return null
+}
+
+// pezzo catturato da un modello («· prossima 11:23 · verso Sassari»): si traducono le sue parti
+function fragment(v, depth = 0) {
+  const core = v.trim()
+  if (!core || depth > 1) return v
+  const hit = exact.get(core)
+  if (hit != null) return v.replace(core, hit)
+  if (!core.includes(' · ') && !/^·/.test(core)) {
+    const pat = viaPatternNoFrag(core)
+    return pat != null ? v.replace(core, pat) : v
+  }
+  return v.split(' · ').map((x) => (x.trim() ? fragment(x, depth + 1) : x)).join(' · ')
+}
+function viaPatternNoFrag(core) {
+  for (const p of patterns) {
+    if (!core.includes(p.anchor)) continue
+    const m = core.match(p.re)
+    if (!m) continue
+    const vals = []
+    p.order.forEach((n, i) => { vals[n] = m[i + 1] })
+    return p.out.replace(/\{(\d+)\}/g, (_, n) => { const x = vals[n] ?? ''; return exact.get(x.trim()) ?? x })
   }
   return null
 }

@@ -110,7 +110,7 @@ async function loadIndex(): Promise<Index> {
         loadedAt: Date.now(),
       }
       return IDX
-    })()
+    })().finally(() => { loading = null }) // dopo un errore si riprova, non resta bloccata
   }
   return loading
 }
@@ -164,6 +164,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS_HEADERS })
   }
+  if (req.method !== 'GET') return json({ error: 'metodo non consentito' }, 405)
   const url = new URL(req.url)
   try {
     const idx = await loadIndex()
@@ -204,6 +205,7 @@ Deno.serve(async (req) => {
       const si = idx.stopIdMap.get(stopId)
       if (si === undefined) return json({ error: 'fermata CTM non trovata' }, 404)
       const dateStr = url.searchParams.get('date') ?? new Date().toISOString().slice(0, 10)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return json({ error: 'data non valida (AAAA-MM-GG)' }, 400)
       const [y, m, d] = dateStr.split('-').map(Number)
       const yyyymmdd = y * 10000 + m * 100 + d
       const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
@@ -272,6 +274,7 @@ Deno.serve(async (req) => {
 
     return json({ error: 'parametro richiesto: q | stop | trip' }, 400)
   } catch (err) {
-    return json({ error: err.message }, 500)
+    console.error(err)
+    return json({ error: 'errore interno' }, 500)
   }
 })

@@ -4,8 +4,8 @@
 // Supabase o alle tile della mappa passa sempre dalla rete.
 // Registra solo il percorso /sw.js; nessuna notifica in background.
 
-const CACHE = 'trasportu-e-sardigna-v7'
-const SHELL = ['/', '/manifest.webmanifest', '/favicon.png', '/icons/icon-192.png']
+const CACHE = 'trasportu-e-sardigna-v8'
+const SHELL = ['/', '/boot.js', '/manifest.webmanifest', '/favicon.png', '/icons/icon-192.png']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

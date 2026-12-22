@@ -32,8 +32,8 @@ jobs:
     permissions:
       contents: read
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLAUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CLAUDFLARE_ACCOUNT_ID }}
+      # Il token Cloudflare NON sta qui: solo negli step che lo usano, così il codice
+      # dei pacchetti npm eseguito durante la build non può leggerlo.
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://jayhcjuufgmtxrtpxwop.supabase.co' }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpheWhjanV1ZmdtdHhydHB4d29wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzYyODMsImV4cCI6MjExMjg1MjI4M30.gJp36gnHKoMCam0j-n8gjW1JiWSiR38VeWSCe3Rbqic' }}
     defaults:
@@ -43,6 +43,9 @@ jobs:
       - name: Secret Cloudflare presenti?
         id: check
         working-directory: .
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLAUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CLAUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "Secret CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID mancanti: nessun deploy." >> "$GITHUB_STEP_SUMMARY"
@@ -51,10 +54,12 @@ jobs:
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.check.outputs.ok == 'true'
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.check.outputs.ok == 'true'
         with:
           node-version: 22
@@ -69,4 +74,7 @@ jobs:
 
       - name: Deploy su Cloudflare Pages
         if: steps.check.outputs.ok == 'true'
-        run: npx -y wrangler@3 pages deploy dist --project-name trasportu-e-sardigna --branch main --commit-hash "$GITHUB_SHA" --commit-message "$(git log -1 --pretty=%s | cut -c1-200)"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CLAUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.CLAUDFLARE_ACCOUNT_ID }}
+        run: npx -y wrangler@3.114.17 pages deploy dist --project-name trasportu-e-sardigna --branch main --commit-hash "$GITHUB_SHA" --commit-message "$(git log -1 --pretty=%s | cut -c1-200)"

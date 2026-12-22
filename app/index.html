@@ -1,19 +1,8 @@
 <!doctype html>
 <html lang="it">
 <head>
-  <script>
-    // unico indirizzo attivo: https://trasportuesardigna.it
-    (function () {
-      var h = window.location.hostname;
-      if (h === 'trasportu-e-sardigna.pages.dev' || h === 'www.trasportuesardigna.it') {
-        window.location.replace(
-          'https://trasportuesardigna.it' + window.location.pathname +
-          window.location.search + window.location.hash
-        );
-      }
-    })();
-  </script>
   <meta charset="utf-8">
+  <script src="/boot.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#173d32">
   <meta name="description" content="Trasportu e Sardigna: pianifica gli spostamenti, consulta fermate, linee e orari di autobus e treni in Sardegna.">
@@ -23,7 +12,6 @@
   <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <title>Trasportu e Sardigna — La Sardegna, più vicina</title>
-  <script>document.documentElement.classList.add('js');</script>
   <link rel="preconnect" href="https://tile.openstreetmap.org">
   <style>
     :root{
@@ -1817,12 +1805,12 @@
             <div class="field" id="passwordField">
               <label for="accountPassword">Password</label>
               <div class="password-wrap">
-                <input id="accountPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Almeno 6 caratteri" required aria-describedby="accountError">
+                <input id="accountPassword" type="password" autocomplete="current-password" required aria-describedby="accountError">
                 <button type="button" id="passwordToggle" class="password-toggle" aria-label="Mostra la password" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg></button>
               </div>
             </div>
             <p class="forgot-row" id="forgotRow"><button type="button" class="link-button" id="forgotLink">Password dimenticata?</button></p>
-            <div class="field" id="confirmField" hidden><label for="accountPasswordConfirm">Ripeti la password</label><input id="accountPasswordConfirm" type="password" autocomplete="new-password" minlength="6" placeholder="Ripeti la password" required aria-describedby="accountError"></div>
+            <div class="field" id="confirmField" hidden><label for="accountPasswordConfirm">Ripeti la password</label><input id="accountPasswordConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="Ripeti la password" required aria-describedby="accountError"></div>
             <div class="field terms-field" id="termsField" hidden>
               <label class="terms-label" for="accountTerms"><input type="checkbox" id="accountTerms" name="accettazione_termini"> Ho letto e accetto le <a href="/documenti-legali/pagine/termini" target="_blank" rel="noopener">Condizioni d'uso</a>. Consulta l'<a href="/documenti-legali/pagine/privacy" target="_blank" rel="noopener">Informativa privacy</a> per sapere come vengono trattati i tuoi dati.</label>
             </div>

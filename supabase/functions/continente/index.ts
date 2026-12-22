@@ -116,7 +116,8 @@ Deno.serve(async (req) => {
   try {
     st = await getCity(city)
   } catch (e) {
-    return json({ error: 'orario della città non disponibile al momento', detail: String((e as Error).message || e) }, 503)
+    console.error(e)
+    return json({ error: 'orario della città non disponibile al momento' }, 503)
   }
   const { ix, rt } = st
   const now = Math.floor(Date.now() / 1000)

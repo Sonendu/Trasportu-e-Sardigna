@@ -7,7 +7,7 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
 
 ## Percorsi
 - **Repo codice**: `/Users/alessio/Desktop/RIPREA-REDESIGN/PROGETTO/trasportu-e-sardigna`
-  (git, remote GitHub `Sonendu/Trasportu-e-Sardigna`, PRIVATO, branch main).
+  (git, remote GitHub `Sonendu/Trasportu-e-Sardigna`, PUBBLICO: mai segreti nei commit; branch main).
 - **Memoria/documenti**: `/Users/alessio/Documents/Sardegna Transit/CONTESTO.md`
   (storia completa per sezioni numerate: §1 info, §5 regole design, §7-17 aggiornamenti).
 - Guide alla riscrittura: `RIADATTAMENTO/` in Sardegna Transit (v2 è quella attiva).
@@ -76,6 +76,8 @@ Leggi questo file PER INTERO; apri `CONTESTO.md` solo le sezioni che servono
   `app/public/geo/*.json` (workflow mensile `places-index`), ricerca nel browser
   (`placeindex.js`, `localGeo` in api.js) prima di Nominatim. Fermate Roma fuzzy nell'Edge;
   Sardegna con RPC `search_stops_fuzzy` (migrazione). Guida: `docs/RICERCA_LUOGHI.md`.
+- **Sicurezza** (23/12): `docs/SICUREZZA.md`. CSP in `app/public/_headers` (niente script inline;
+  nuovi servizi esterni da aggiungere lì), `esc()` nei popup/tooltip Leaflet, tabelle nuove con RLS + `grant` espliciti.
 - Nominatim: cache/coda già conformi alla policy (max 1 req/s, viewbox
   Sardegna): NON aggiungere chiamate fuori da `geocodePlaces`, `geocodeInCity` e `localGeo` (stessa coda).
 - Orari: Europe/Rome, mai troncare >24h (etichetta «+1»).

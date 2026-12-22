@@ -1,0 +1,10 @@
+# Intestazioni di sicurezza (Cloudflare Pages). Guida: docs/SICUREZZA.md
+# Un nuovo servizio esterno chiamato dal sito va aggiunto a connect-src (dati) o img-src (immagini).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://jayhcjuufgmtxrtpxwop.supabase.co https://nominatim.openstreetmap.org; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=(), serial=(), bluetooth=(), display-capture=()
+  Cross-Origin-Opener-Policy: same-origin

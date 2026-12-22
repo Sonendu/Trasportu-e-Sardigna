@@ -1626,7 +1626,7 @@ export function clearSession() {
   localStorage.removeItem(SESSION_KEY)
 }
 
-async function authFetch(url, options = {}, timeoutMs = 12000) {
+async function authFetch(url, options = {}, timeoutMs = 12000, retried = false) {
   const session = storedSession()
   if (!session) throw new Error('Non sei connesso: accedi per usare i preferiti sincronizzati.')
   const controller = new AbortController()
@@ -1644,10 +1644,10 @@ async function authFetch(url, options = {}, timeoutMs = 12000) {
       signal: controller.signal,
     })
     // token scaduto: prova il refresh una sola volta, poi riprova
-    if (response.status === 401 && session.refresh_token) {
+    if (response.status === 401 && session.refresh_token && !retried) {
       const refreshed = await refreshSession()
       if (refreshed) {
-        return authFetch(url, options, timeoutMs)
+        return authFetch(url, options, timeoutMs, true)
       }
     }
     let data = null
@@ -1692,7 +1692,7 @@ const AUTH_ERRORS = {
   user_not_found: 'Email o password non corretti.',
   email_exists: 'Esiste già un account con questa email.',
   user_already_exists: 'Esiste già un account con questa email.',
-  weak_password: 'La password è troppo debole: usa almeno 6 caratteri.',
+  weak_password: 'La password è troppo debole: usa almeno 8 caratteri.',
   email_not_confirmed: 'Conferma l’account dal link ricevuto via email prima di accedere.',
   over_request_rate_limit: 'Troppe richieste: attendi qualche secondo e riprova.',
   same_password: 'La nuova password deve essere diversa dalla precedente.',
@@ -1833,9 +1833,12 @@ export async function consumeAuthRedirect() {
       expires_at: Number(hash.get('expires_at')) || null,
       user: null,
     }
-    session.user = await fetchUser(session.access_token)
-    storeSession(session)
+    // via subito il token dall'indirizzo (cronologia, schermate condivise), poi
+    // si entra solo se Supabase lo riconosce
     clean()
+    session.user = await fetchUser(session.access_token)
+    if (!session.user) return { type: hashType || 'signup', ok: false, error: 'Il link non è valido. Chiedine uno nuovo.' }
+    storeSession(session)
     return { type: hashType || 'signup', ok: true }
   }
 

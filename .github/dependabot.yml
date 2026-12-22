@@ -1,0 +1,15 @@
+# Una proposta di aggiornamento al mese per gruppo; niente si pubblica da solo.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /app
+    schedule: { interval: monthly }
+    groups: { app: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: pip
+    directory: /importer
+    schedule: { interval: monthly }
+    groups: { importer: { patterns: ["*"] } }

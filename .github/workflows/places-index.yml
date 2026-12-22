@@ -11,7 +11,7 @@ on:
     # il 3 di ogni mese alle 02:40 UTC
     - cron: "40 2 3 * *"
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, 'dependabot/**']
     paths:
       - importer/build_places_index.py
       - .github/workflows/places-index.yml
